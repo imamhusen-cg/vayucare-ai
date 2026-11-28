@@ -2,12 +2,12 @@
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 const express = require('express');
-/** @type {any} */
-const helmet = require('helmet');
+/** @type {import('helmet').default} */
+const helmet = /** @type {unknown} */ (require('helmet'));
 const cors = require('cors');
 const compression = require('compression');
-/** @type {any} */
-const rateLimit = require('express-rate-limit');
+/** @type {import('express-rate-limit').rateLimit} */
+const rateLimit = /** @type {unknown} */ (require('express-rate-limit'));
 const aqiRouter = require('./routes/aqi');
 const geminiRouter = require('./routes/gemini');
 
@@ -18,30 +18,36 @@ const PORT = process.env.PORT || 3001;
 app.set('trust proxy', 1);
 
 // Middleware
-app.use(helmet({
-  frameguard: { action: 'deny' },
-  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
-}));
+app.use(
+  helmet({
+    frameguard: { action: 'deny' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  })
+);
 app.use(compression());
+const devOrigins =
+  process.env.NODE_ENV !== 'production' ? ['http://localhost:5173', 'http://127.0.0.1:5173'] : [];
+
 const allowedOrigins = [
   process.env.ALLOWED_ORIGIN,
   'https://vayucare-ai.vercel.app',
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
+  ...devOrigins,
 ].filter(Boolean);
 
-app.use(cors({
-  origin: allowedOrigins,
-  methods: ['GET', 'POST'],
-  allowedHeaders: ['Content-Type']
-}));
+app.use(
+  cors({
+    origin: allowedOrigins,
+    methods: ['GET', 'POST'],
+    allowedHeaders: ['Content-Type'],
+  })
+);
 app.use(express.json({ limit: '10kb' }));
 
 // Global rate limiter
 const limiter = rateLimit({
   windowMs: 60 * 1000,
   max: 60,
-  message: { error: 'Too many requests, please try again later.' }
+  message: { error: 'Too many requests, please try again later.' },
 });
 app.use(limiter);
 

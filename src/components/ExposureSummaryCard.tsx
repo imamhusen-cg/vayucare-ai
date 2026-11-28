@@ -5,7 +5,8 @@ import type { ExposureMetrics } from '../utils/exposure';
 interface ExposureSummaryCardProps {
   exposure: ExposureMetrics;
   hasAirPurifier: boolean;
-  activeNormalizedCommute: 'Cycle' | 'Auto/Open Transit' | 'Car with AC' | 'Metro' | 'Work From Home';
+  activeNormalizedCommute:
+    'Cycle' | 'Auto/Open Transit' | 'Car with AC' | 'Metro' | 'Work From Home';
 }
 
 export function ExposureSummaryCard({
@@ -71,10 +72,10 @@ export function ExposureSummaryCard({
 
           <div className="bg-ink-900/90 border border-ink-100/[0.07] rounded-lg p-2.5 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-1 mb-1">
-              <span className="text-[11px] font-medium text-ink-400">
-                Active Protected Dose
-              </span>
-              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${exposure.riskBadgeClass}`}>
+              <span className="text-[11px] font-medium text-ink-400">Active Protected Dose</span>
+              <span
+                className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${exposure.riskBadgeClass}`}
+              >
                 {exposure.riskCategory} Burden
               </span>
             </div>
@@ -95,9 +96,7 @@ export function ExposureSummaryCard({
         {/* 2-Part Atmospheric Mitigation Breakdown Bar (Home HEPA vs Commute Shield) */}
         <div className="bg-ink-900/80 border border-ink-100/[0.07] rounded-lg p-2.5 space-y-1.5">
           <div className="flex items-center justify-between text-[11px]">
-            <span className="font-medium text-ink-300">
-              2-Part Mitigation Shield Breakdown
-            </span>
+            <span className="font-medium text-ink-300">2-Part Mitigation Shield Breakdown</span>
             <span className={`font-mono font-semibold ${exposure.protectionColorClass}`}>
               {animatedMitigationPct}% Total Shield
             </span>
@@ -119,11 +118,17 @@ export function ExposureSummaryCard({
           <div className="flex flex-wrap items-center justify-between text-[10px] font-mono text-ink-400 pt-0.5 gap-2">
             <span className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-sm bg-emerald-500 flex-shrink-0" />
-              <span>Home HEPA: <strong className="text-emerald-400 font-semibold">{animatedHomeAirPct}%</strong></span>
+              <span>
+                Home HEPA:{' '}
+                <strong className="text-emerald-400 font-semibold">{animatedHomeAirPct}%</strong>
+              </span>
             </span>
             <span className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-sm bg-sky-400 flex-shrink-0" />
-              <span>Commute Shield: <strong className="text-sky-300 font-semibold">{animatedCommutePct}%</strong></span>
+              <span>
+                Commute Shield:{' '}
+                <strong className="text-sky-300 font-semibold">{animatedCommutePct}%</strong>
+              </span>
             </span>
             <span className="text-ink-500">
               Unmitigated: {Math.max(0, 100 - animatedMitigationPct)}%
@@ -149,7 +154,9 @@ export function ExposureSummaryCard({
 
           <div className="text-left sm:text-right flex sm:flex-col items-center sm:items-end justify-between sm:justify-center">
             <div className="font-mono text-xs font-semibold text-ink-100 flex items-center gap-1.5">
-              <span className="text-rose-400/80 line-through text-[11px]">{animatedCigsBefore}</span>
+              <span className="text-rose-400/80 line-through text-[11px]">
+                {animatedCigsBefore}
+              </span>
               <span className="text-ink-500">→</span>
               <span className="text-emerald-400 text-sm">{animatedCigsAfter}</span>
               <span className="text-[10px] text-ink-400 font-normal">cigs/day</span>
@@ -159,34 +166,48 @@ export function ExposureSummaryCard({
                 (-{exposure.cigsSaved} cigs/day avoided)
               </span>
             ) : (
-              <span className="text-[10px] font-mono text-ink-500">
-                No active filtration
-              </span>
+              <span className="text-[10px] font-mono text-ink-500">No active filtration</span>
             )}
           </div>
         </div>
 
         {/* Real-Time Micro-Impact Badges Row */}
         <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-ink-100/[0.05]">
-          <div className={`text-[10px] px-2 py-0.5 rounded-md border flex items-center gap-1 ${
-            hasAirPurifier
-              ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
-              : 'bg-amber-500/10 text-amber-300 border-amber-500/25'
-          }`}>
+          <div
+            className={`text-[10px] px-2 py-0.5 rounded-md border flex items-center gap-1 ${
+              hasAirPurifier
+                ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
+                : 'bg-amber-500/10 text-amber-300 border-amber-500/25'
+            }`}
+          >
             <Wind className="w-3 h-3 flex-shrink-0" />
             <span>{exposure.purifierEfficiencyText}</span>
           </div>
 
-          <div className={`text-[10px] px-2 py-0.5 rounded-md border flex items-center gap-1 ${
-            activeNormalizedCommute === 'Car with AC' || activeNormalizedCommute === 'Metro' || activeNormalizedCommute === 'Work From Home'
-              ? 'bg-sky-500/10 text-sky-300 border-sky-500/25'
-              : 'bg-rose-500/10 text-rose-300 border-rose-500/25'
-          }`}>
-            {activeNormalizedCommute === 'Cycle' ? <Bike className="w-3 h-3 flex-shrink-0" /> :
-             activeNormalizedCommute === 'Metro' ? (exposure.hasMetro ? <Train className="w-3 h-3 flex-shrink-0" /> : <Bus className="w-3 h-3 flex-shrink-0" />) :
-             activeNormalizedCommute === 'Work From Home' ? <Home className="w-3 h-3 flex-shrink-0" /> :
-             activeNormalizedCommute === 'Auto/Open Transit' ? <Bus className="w-3 h-3 flex-shrink-0" /> :
-             <Car className="w-3 h-3 flex-shrink-0" />}
+          <div
+            className={`text-[10px] px-2 py-0.5 rounded-md border flex items-center gap-1 ${
+              activeNormalizedCommute === 'Car with AC' ||
+              activeNormalizedCommute === 'Metro' ||
+              activeNormalizedCommute === 'Work From Home'
+                ? 'bg-sky-500/10 text-sky-300 border-sky-500/25'
+                : 'bg-rose-500/10 text-rose-300 border-rose-500/25'
+            }`}
+          >
+            {activeNormalizedCommute === 'Cycle' ? (
+              <Bike className="w-3 h-3 flex-shrink-0" />
+            ) : activeNormalizedCommute === 'Metro' ? (
+              exposure.hasMetro ? (
+                <Train className="w-3 h-3 flex-shrink-0" />
+              ) : (
+                <Bus className="w-3 h-3 flex-shrink-0" />
+              )
+            ) : activeNormalizedCommute === 'Work From Home' ? (
+              <Home className="w-3 h-3 flex-shrink-0" />
+            ) : activeNormalizedCommute === 'Auto/Open Transit' ? (
+              <Bus className="w-3 h-3 flex-shrink-0" />
+            ) : (
+              <Car className="w-3 h-3 flex-shrink-0" />
+            )}
             <span>{exposure.commuteEfficiencyText}</span>
           </div>
 

@@ -23,7 +23,8 @@ export function loadSavedProfile(): UserProfile {
     const parsed = JSON.parse(saved);
     if (!parsed || typeof parsed !== 'object') return defaultProfile;
     return {
-      city: typeof parsed.city === 'string' && parsed.city.trim() ? parsed.city : defaultProfile.city,
+      city:
+        typeof parsed.city === 'string' && parsed.city.trim() ? parsed.city : defaultProfile.city,
       hasKids: Boolean(parsed.hasKids),
       hasSenior: Boolean(parsed.hasSenior),
       hasRespiratoryIssues: Boolean(parsed.hasRespiratoryIssues),
@@ -74,7 +75,10 @@ export function loadCachedAQI(city: string): AQIData | null {
 export function saveCachedAQI(city: string, data: AQIData): void {
   try {
     const toStore: AQIData = { ...data, cachedAt: undefined };
-    localStorage.setItem(`${AQI_CACHE_PREFIX}${city.trim().toLowerCase()}`, JSON.stringify(toStore));
+    localStorage.setItem(
+      `${AQI_CACHE_PREFIX}${city.trim().toLowerCase()}`,
+      JSON.stringify(toStore)
+    );
   } catch {
     // Ignore storage quota or private-mode restrictions
   }

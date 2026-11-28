@@ -21,6 +21,9 @@ describe('ErrorBoundary Component', () => {
 
   it('gracefully catches runtime exceptions and presents an accessible recovery alert', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const suppressWindowError = (e: ErrorEvent) => e.preventDefault();
+    window.addEventListener('error', suppressWindowError);
+
     render(
       <ErrorBoundary>
         <ProblemChild shouldThrow={true} />
@@ -30,6 +33,8 @@ describe('ErrorBoundary Component', () => {
     expect(screen.getByText('Something went wrong')).toBeDefined();
     expect(screen.getByText('Simulated component failure')).toBeDefined();
     expect(screen.getByText('Try Again')).toBeDefined();
+
+    window.removeEventListener('error', suppressWindowError);
     errorSpy.mockRestore();
   });
 });

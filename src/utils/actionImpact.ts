@@ -17,10 +17,7 @@ export interface RankedAction {
  * estimated μg/day saved and rank the top 3 highest-impact moves for today.
  * Deterministic, zero network latency, works even offline.
  */
-export function rankTopActions(
-  profile: UserProfile,
-  aqiData: AQIData | null
-): RankedAction[] {
+export function rankTopActions(profile: UserProfile, aqiData: AQIData | null): RankedAction[] {
   const current = calculateExposureMetrics(profile, aqiData);
   const currentDose = current.totalProtectedDoseUg;
   if (currentDose <= 25) return [];
@@ -57,7 +54,9 @@ export function rankTopActions(
     },
     {
       id: 'enclosed-transit',
-      title: hasMetro ? 'Switch commute to sealed Metro rail' : 'Switch commute to AC cabin car / city bus',
+      title: hasMetro
+        ? 'Switch commute to sealed Metro rail'
+        : 'Switch commute to AC cabin car / city bus',
       subtitle: hasMetro
         ? 'Replaces open roadside plumes with filtered underground/elevated rail'
         : 'Uses closed-cabin recirculation instead of open two-wheeler/auto draft',
@@ -94,7 +93,5 @@ export function rankTopActions(
     });
   }
 
-  return ranked
-    .sort((a, b) => b.savedUg - a.savedUg || a.id.localeCompare(b.id))
-    .slice(0, 3);
+  return ranked.sort((a, b) => b.savedUg - a.savedUg || a.id.localeCompare(b.id)).slice(0, 3);
 }

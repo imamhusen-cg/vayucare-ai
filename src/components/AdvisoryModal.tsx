@@ -1,7 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
-  X, Copy, Check, Share2, Users, Home, GraduationCap,
-  RefreshCw, MessageCircle, FileText, CheckCircle2
+  X,
+  Copy,
+  Check,
+  Share2,
+  Users,
+  Home,
+  GraduationCap,
+  RefreshCw,
+  MessageCircle,
+  FileText,
+  CheckCircle2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { generateAdvisory } from '../services/geminiService';
@@ -45,7 +54,8 @@ function renderWhatsAppPreview(text: string) {
           return <div key={idx} className="h-1" />;
         }
 
-        const isHeader = trimmed.startsWith('*') && trimmed.endsWith('*') && !trimmed.slice(1, -1).includes('*');
+        const isHeader =
+          trimmed.startsWith('*') && trimmed.endsWith('*') && !trimmed.slice(1, -1).includes('*');
         if (isHeader) {
           return (
             <div
@@ -70,7 +80,10 @@ function renderWhatsAppPreview(text: string) {
 
         if (trimmed.startsWith('—') || trimmed.startsWith('--')) {
           return (
-            <div key={idx} className="text-[11px] text-ink-400 italic pt-2 border-t border-ink-100/[0.08]">
+            <div
+              key={idx}
+              className="text-[11px] text-ink-400 italic pt-2 border-t border-ink-100/[0.08]"
+            >
               {formatInlineWhatsApp(trimmed)}
             </div>
           );
@@ -100,34 +113,40 @@ export function AdvisoryModal({ isOpen, onClose }: AdvisoryModalProps) {
   const abortRef = useRef<AbortController | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleGenerate = useCallback(async (
-    targetAudience: AdvisoryAudience,
-    targetLang: AdvisoryLanguage
-  ) => {
-    if (!aqiData) return;
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-    const reqId = ++requestIdRef.current;
+  const handleGenerate = useCallback(
+    async (targetAudience: AdvisoryAudience, targetLang: AdvisoryLanguage) => {
+      if (!aqiData) return;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const reqId = ++requestIdRef.current;
 
-    setIsLoading(true);
-    try {
-      const customProfile = { ...profile, targetAudience };
-      const bulletin = await generateAdvisory(customProfile, aqiData, targetAudience, targetLang, controller.signal);
-      if (reqId === requestIdRef.current) {
-        setAdvisoryText(bulletin);
+      setIsLoading(true);
+      try {
+        const customProfile = { ...profile, targetAudience };
+        const bulletin = await generateAdvisory(
+          customProfile,
+          aqiData,
+          targetAudience,
+          targetLang,
+          controller.signal
+        );
+        if (reqId === requestIdRef.current) {
+          setAdvisoryText(bulletin);
+        }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (reqId === requestIdRef.current) {
+          setAdvisoryText(buildFallbackAdvisory(aqiData, targetAudience, targetLang));
+        }
+      } finally {
+        if (reqId === requestIdRef.current) {
+          setIsLoading(false);
+        }
       }
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      if (reqId === requestIdRef.current) {
-        setAdvisoryText(buildFallbackAdvisory(aqiData, targetAudience, targetLang));
-      }
-    } finally {
-      if (reqId === requestIdRef.current) {
-        setIsLoading(false);
-      }
-    }
-  }, [aqiData, profile]);
+    },
+    [aqiData, profile]
+  );
 
   useEffect(() => {
     if (isOpen && aqiData) {
@@ -182,7 +201,12 @@ export function AdvisoryModal({ isOpen, onClose }: AdvisoryModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink-950/80 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Community Advisory">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-ink-950/80 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Community Advisory"
+    >
       <div className="relative w-full sm:max-w-lg bg-ink-900 border-t sm:border border-ink-100/[0.1] rounded-t-2xl sm:rounded-2xl shadow-panel overflow-hidden flex flex-col max-h-[90vh] sm:max-h-[92vh]">
         {/* Mobile Drag Indicator Bar */}
         <div className="sm:hidden pt-2.5 pb-1 bg-ink-950/80 flex justify-center flex-shrink-0">
@@ -205,7 +229,8 @@ export function AdvisoryModal({ isOpen, onClose }: AdvisoryModalProps) {
                 </span>
               </div>
               <p className="text-[10px] sm:text-[11px] text-ink-500 font-mono truncate">
-                {aqiData?.city} • AQI {aqiData?.aqi} ({aqiData ? getCPCBScaleCategory(aqiData.aqi) : 'CPCB'})
+                {aqiData?.city} • AQI {aqiData?.aqi} (
+                {aqiData ? getCPCBScaleCategory(aqiData.aqi) : 'CPCB'})
               </p>
             </div>
           </div>
@@ -257,10 +282,28 @@ export function AdvisoryModal({ isOpen, onClose }: AdvisoryModalProps) {
             </label>
             <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
               {[
-                { id: 'rwa' as const, label: 'Neighborhood RWA', shortLabel: 'RWA', sub: 'Society & guards', icon: Home },
-                { id: 'family' as const, label: 'Household & elders', shortLabel: 'Family', sub: 'Senior safeguards', icon: Users },
-                { id: 'school' as const, label: 'School & parents', shortLabel: 'School', sub: 'Bus commutes & PT', icon: GraduationCap },
-              ].map(item => {
+                {
+                  id: 'rwa' as const,
+                  label: 'Neighborhood RWA',
+                  shortLabel: 'RWA',
+                  sub: 'Society & guards',
+                  icon: Home,
+                },
+                {
+                  id: 'family' as const,
+                  label: 'Household & elders',
+                  shortLabel: 'Family',
+                  sub: 'Senior safeguards',
+                  icon: Users,
+                },
+                {
+                  id: 'school' as const,
+                  label: 'School & parents',
+                  shortLabel: 'School',
+                  sub: 'Bus commutes & PT',
+                  icon: GraduationCap,
+                },
+              ].map((item) => {
                 const Icon = item.icon;
                 const isSelected = audience === item.id;
                 return (
@@ -275,12 +318,16 @@ export function AdvisoryModal({ isOpen, onClose }: AdvisoryModalProps) {
                         : 'bg-ink-850/60 border-ink-100/[0.06] text-ink-400 hover:border-ink-100/[0.12] hover:text-ink-200'
                     }`}
                   >
-                    <Icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 mb-1 ${isSelected ? 'text-accent' : 'text-ink-400'}`} />
+                    <Icon
+                      className={`w-3.5 h-3.5 sm:w-4 sm:h-4 mb-1 ${isSelected ? 'text-accent' : 'text-ink-400'}`}
+                    />
                     <span className="text-[10px] sm:text-[11px] font-semibold text-center leading-tight">
                       <span className="hidden xs:inline">{item.label}</span>
                       <span className="xs:hidden">{item.shortLabel}</span>
                     </span>
-                    <span className="text-[8px] sm:text-[9px] text-ink-500 font-mono mt-0.5 hidden xs:inline">{item.sub}</span>
+                    <span className="text-[8px] sm:text-[9px] text-ink-500 font-mono mt-0.5 hidden xs:inline">
+                      {item.sub}
+                    </span>
                   </button>
                 );
               })}
@@ -298,7 +345,11 @@ export function AdvisoryModal({ isOpen, onClose }: AdvisoryModalProps) {
                 onClick={() => setShowRawMarkdown(!showRawMarkdown)}
                 className="text-[10px] font-mono text-ink-400 hover:text-ink-200 flex items-center gap-1 transition-colors"
               >
-                {showRawMarkdown ? <CheckCircle2 className="w-3 h-3 text-accent" /> : <FileText className="w-3 h-3" />}
+                {showRawMarkdown ? (
+                  <CheckCircle2 className="w-3 h-3 text-accent" />
+                ) : (
+                  <FileText className="w-3 h-3" />
+                )}
                 {showRawMarkdown ? 'Formatted preview' : 'View raw markdown'}
               </button>
             </div>
@@ -308,7 +359,8 @@ export function AdvisoryModal({ isOpen, onClose }: AdvisoryModalProps) {
                 <div className="py-10 flex flex-col items-center justify-center text-ink-400 space-y-3">
                   <div className="w-6 h-6 border-2 border-accent border-t-transparent rounded-full animate-spin" />
                   <p className="text-xs text-ink-300 font-mono">
-                    Generating {audience.toUpperCase()} bulletin in {language === 'hi' ? 'Hindi' : 'English'}...
+                    Generating {audience.toUpperCase()} bulletin in{' '}
+                    {language === 'hi' ? 'Hindi' : 'English'}...
                   </p>
                 </div>
               ) : showRawMarkdown ? (
@@ -344,7 +396,11 @@ export function AdvisoryModal({ isOpen, onClose }: AdvisoryModalProps) {
               className="flex-1 sm:flex-none btn-secondary text-xs flex items-center justify-center gap-1.5 min-h-[40px] touch-manipulation"
               title="Copy WhatsApp text with *bold* markdown intact"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? (
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
               {copied ? 'Copied' : 'Copy'}
             </button>
             <button

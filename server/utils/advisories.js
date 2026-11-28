@@ -79,7 +79,7 @@ function getDynamicAdvisory(profile, aqiData, audience = 'rwa', language = 'en')
 
   const langBundle = language === 'hi' ? ADVISORY_TEMPLATES.hi : ADVISORY_TEMPLATES.en;
   const template = langBundle[audience] || langBundle.rwa;
-  const bulletLines = template.bullets.map(item => `• ${item}`).join('\n');
+  const bulletLines = template.bullets.map((item) => `• ${item}`).join('\n');
 
   if (language === 'hi') {
     return (

@@ -28,11 +28,20 @@ export interface ExposureMetrics {
 /**
  * Normalizes commute mode variants into standard exposure categories
  */
-export function normalizeCommuteMode(mode: string): 'Cycle' | 'Auto/Open Transit' | 'Car with AC' | 'Metro' | 'Work From Home' {
+export function normalizeCommuteMode(
+  mode: string
+): 'Cycle' | 'Auto/Open Transit' | 'Car with AC' | 'Metro' | 'Work From Home' {
   if (!mode) return 'Car with AC';
   const lower = mode.toLowerCase();
-  if (lower.includes('cycle') || lower.includes('bike') || lower.includes('bicycle')) return 'Cycle';
-  if (lower.includes('auto') || lower.includes('two-wheeler') || lower.includes('open') || lower.includes('rickshaw')) return 'Auto/Open Transit';
+  if (lower.includes('cycle') || lower.includes('bike') || lower.includes('bicycle'))
+    return 'Cycle';
+  if (
+    lower.includes('auto') ||
+    lower.includes('two-wheeler') ||
+    lower.includes('open') ||
+    lower.includes('rickshaw')
+  )
+    return 'Auto/Open Transit';
   if (lower.includes('metro') || lower.includes('train') || lower.includes('rail')) return 'Metro';
   if (lower.includes('home') || lower.includes('wfh')) return 'Work From Home';
   return 'Car with AC';
@@ -76,7 +85,7 @@ export function calculateExposureMetrics(
     vulnLabels.push('Child lung factor (+25%)');
   }
   if (profile.hasRespiratoryIssues) {
-    vulnMultiplier += 0.30;
+    vulnMultiplier += 0.3;
     vulnLabels.push('Asthma airway sensitivity (+30%)');
   }
   if (profile.hasSenior) {
@@ -90,7 +99,7 @@ export function calculateExposureMetrics(
   // - Workplace/School: 8 hours at 0.65 m³/hr, unfiltered (65% of ambient PM2.5) = 3.38 * ambientPM25
   const baselineWorkDose = ambientPM25 * 0.65 * 0.65 * 8;
   // - Commute: 2 hours at 1.20 m³/hr, open roadside exposure (130% of ambient PM2.5) = 3.12 * ambientPM25
-  const baselineCommuteDose = ambientPM25 * 1.30 * 1.20 * 2;
+  const baselineCommuteDose = ambientPM25 * 1.3 * 1.2 * 2;
 
   const rawBaselineTotal = baselineHomeDose + baselineWorkDose + baselineCommuteDose;
   const baselineUnprotectedDoseUg = Math.round(rawBaselineTotal * vulnMultiplier);
@@ -134,10 +143,13 @@ export function calculateExposureMetrics(
     case 'Auto/Open Transit': {
       // Roadside tailpipe exhaust and dust draft (conservative ~45% particulate reduction when N95 mask worn)
       const maskFactor = profile.hasMask ? 0.55 : 1.0;
-      const autoCommuteDose = ambientPM25 * 1.30 * 0.90 * 2 * maskFactor;
+      const autoCommuteDose = ambientPM25 * 1.3 * 0.9 * 2 * maskFactor;
       const rawAutoSaved = Math.max(0, baselineCommuteDose - autoCommuteDose);
       commuteSavingsUg = Math.round(rawAutoSaved * vulnMultiplier);
-      commuteProtectionPct = Math.max(0, Math.round((commuteSavingsUg / baselineUnprotectedDoseUg) * 100));
+      commuteProtectionPct = Math.max(
+        0,
+        Math.round((commuteSavingsUg / baselineUnprotectedDoseUg) * 100)
+      );
       commuteEfficiencyText = profile.hasMask
         ? `Fitted N95 in Open Transit (~45% fit shield • +${commuteProtectionPct}% daily)`
         : 'Open Roadside Draft (Direct tailpipe & particulate drift)';
@@ -146,7 +158,7 @@ export function calculateExposureMetrics(
 
     case 'Car with AC': {
       // Recirculated cabin air filter blocks ~68% of particulate
-      const carCommuteDose = ambientPM25 * 0.32 * 0.50 * 2;
+      const carCommuteDose = ambientPM25 * 0.32 * 0.5 * 2;
       const rawCarSaved = Math.max(0, baselineCommuteDose - carCommuteDose);
       commuteSavingsUg = Math.round(rawCarSaved * vulnMultiplier);
       commuteProtectionPct = Math.round((commuteSavingsUg / baselineUnprotectedDoseUg) * 100);
@@ -183,7 +195,10 @@ export function calculateExposureMetrics(
   // 6. Berkeley Earth Cigarette Equivalence (24h exposure ÷ 22 μg/m³ equivalent)
   // An adult inhales ~15 m³ air/day. 22 μg/m³ * 15 m³ = 330 μg PM2.5 per cigarette.
   const CIGARETTE_UG_EQUIV = 330;
-  const cigsBefore = Math.max(0.1, Number((baselineUnprotectedDoseUg / CIGARETTE_UG_EQUIV).toFixed(1)));
+  const cigsBefore = Math.max(
+    0.1,
+    Number((baselineUnprotectedDoseUg / CIGARETTE_UG_EQUIV).toFixed(1))
+  );
   const cigsAfter = Math.max(0.1, Number((totalProtectedDoseUg / CIGARETTE_UG_EQUIV).toFixed(1)));
   const cigsSaved = Math.max(0, Number((cigsBefore - cigsAfter).toFixed(1)));
 

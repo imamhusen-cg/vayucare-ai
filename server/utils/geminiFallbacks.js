@@ -1,9 +1,5 @@
 // @ts-check
-const {
-  getCPCBScaleCategory,
-  enforceParticulatePhysics,
-  isMetroCity,
-} = require('./cpcb');
+const { getCPCBScaleCategory, enforceParticulatePhysics, isMetroCity } = require('./cpcb');
 
 function isShortOrStub(val) {
   return typeof val !== 'string' || val.trim().length < 25;
@@ -44,7 +40,10 @@ function ensureTwoSentencesGuidance(parsed, profile, aqiData) {
   };
 
   for (const period of ['morning', 'afternoon', 'evening']) {
-    if (parsed.routinePlanner[period] && isShortOrStub(parsed.routinePlanner[period].recommendation)) {
+    if (
+      parsed.routinePlanner[period] &&
+      isShortOrStub(parsed.routinePlanner[period].recommendation)
+    ) {
       parsed.routinePlanner[period].recommendation = periodFallbacks[period];
     }
   }
@@ -54,7 +53,8 @@ function ensureTwoSentencesGuidance(parsed, profile, aqiData) {
   }
 
   if (isShortOrStub(parsed.routinePlanner.errandBundling)) {
-    parsed.routinePlanner.errandBundling = 'Batch all grocery purchases, pharmacy visits, and outdoor tasks into a single 35-minute errand run between 1:00 PM and 3:30 PM. Grouping errands during this midday trough substantially lowers cumulative PM2.5 airway exposure compared to fragmented trips.';
+    parsed.routinePlanner.errandBundling =
+      'Batch all grocery purchases, pharmacy visits, and outdoor tasks into a single 35-minute errand run between 1:00 PM and 3:30 PM. Grouping errands during this midday trough substantially lowers cumulative PM2.5 airway exposure compared to fragmented trips.';
   }
 
   return parsed;
@@ -97,7 +97,11 @@ function buildSuggestedFollowUps(aqiData, profile) {
     followUps.push(`When should seniors schedule outdoor walks in ${city}?`);
   }
 
-  if (profile.commuteMode === 'Two-Wheeler' || profile.commuteMode === 'Auto/Open Transit' || profile.commuteMode === 'Cycle') {
+  if (
+    profile.commuteMode === 'Two-Wheeler' ||
+    profile.commuteMode === 'Auto/Open Transit' ||
+    profile.commuteMode === 'Cycle'
+  ) {
     followUps.push(`Best N95 protection on ${profile.commuteMode} in ${city}?`);
   } else if (profile.commuteMode === 'Car with AC') {
     followUps.push(`How effective is car recirculation against PM2.5 in ${city}?`);
@@ -181,8 +185,12 @@ function getDynamicGuidance(profile, aqiData, note = '') {
             ? 'Dense morning thermal inversion traps pollutants. Cancel all outdoor running or cycling.'
             : 'Morning air has moderate particulate concentration. Light outdoor walking is acceptable.',
           actions: [
-            isSevere ? 'Replace morning outdoor walk with indoor stretching or yoga' : 'Perform morning exercises in a well-ventilated area',
-            isSevere ? 'Wear an N95 mask if stepping out for school drops or essential errands' : 'Hydrate with warm water and ginger tea',
+            isSevere
+              ? 'Replace morning outdoor walk with indoor stretching or yoga'
+              : 'Perform morning exercises in a well-ventilated area',
+            isSevere
+              ? 'Wear an N95 mask if stepping out for school drops or essential errands'
+              : 'Hydrate with warm water and ginger tea',
             'Keep main balcony doors closed until thermal smog disperses',
           ],
           maskRequired: isSevere,
@@ -190,7 +198,8 @@ function getDynamicGuidance(profile, aqiData, note = '') {
         },
         afternoon: {
           timeWindow: '12:00 PM – 4:00 PM',
-          recommendation: 'Solar heating elevates boundary layer. This is the safest window for essential outdoor movement.',
+          recommendation:
+            'Solar heating elevates boundary layer. This is the safest window for essential outdoor movement.',
           actions: [
             'Batch all groceries, deliveries, and outdoor errands into this midday window',
             profile.commuteMode === 'Two-Wheeler' || profile.commuteMode === 'Auto/Open Transit'
@@ -203,17 +212,23 @@ function getDynamicGuidance(profile, aqiData, note = '') {
         },
         evening: {
           timeWindow: '5:00 PM – 9:00 PM',
-          recommendation: 'Rush hour traffic emissions combine with cooling evening air, causing ground-level PM2.5 to spike.',
+          recommendation:
+            'Rush hour traffic emissions combine with cooling evening air, causing ground-level PM2.5 to spike.',
           actions: [
-            profile.hasKids ? 'Keep children indoors; schedule creative play or reading instead of park visits' : 'Limit outdoor evening workouts',
-            profile.hasAirPurifier ? 'Turn air purifier to High/Boost mode at sunset' : 'Wet mop living spaces to trap settling dust particles',
+            profile.hasKids
+              ? 'Keep children indoors; schedule creative play or reading instead of park visits'
+              : 'Limit outdoor evening workouts',
+            profile.hasAirPurifier
+              ? 'Turn air purifier to High/Boost mode at sunset'
+              : 'Wet mop living spaces to trap settling dust particles',
             'Ensure kitchen exhaust is running during dinner preparation',
           ],
           maskRequired: isSevere,
           outdoorSafe: false,
         },
         commuteAdvice,
-        errandBundling: 'Combine grocery shopping and pharmacy runs into a single 30-minute block between 1:00 PM and 3:30 PM to minimize cumulative airway exposure.',
+        errandBundling:
+          'Combine grocery shopping and pharmacy runs into a single 30-minute block between 1:00 PM and 3:30 PM to minimize cumulative airway exposure.',
       },
       indoorAQ: {
         windowStrategy: isSevere
@@ -244,8 +259,10 @@ function getDynamicGuidance(profile, aqiData, note = '') {
             ? `Switch ${profile.commuteMode} commute to Metro or shared electric bus`
             : `Switch ${profile.commuteMode} commute to AC electric city bus or carpool with recirculation`,
           category: 'transport',
-          healthImpact: 'Substantially lowers personal PM2.5 inhalation compared to open roadside transit during peak rush hour',
-          envImpact: 'Helps curb vehicle tailpipe CO2 and NOx emissions across shared urban corridors',
+          healthImpact:
+            'Substantially lowers personal PM2.5 inhalation compared to open roadside transit during peak rush hour',
+          envImpact:
+            'Helps curb vehicle tailpipe CO2 and NOx emissions across shared urban corridors',
           difficulty: 'easy',
           urgency: 'today',
         },
@@ -260,8 +277,10 @@ function getDynamicGuidance(profile, aqiData, note = '') {
         {
           action: 'Seal door and window perimeter gaps with weather-stripping foam',
           category: 'indoor',
-          healthImpact: 'Significantly curbs overnight infiltration of outdoor smog into sleeping areas',
-          envImpact: 'Improves home thermal insulation and lowers auxiliary room heating energy demand',
+          healthImpact:
+            'Significantly curbs overnight infiltration of outdoor smog into sleeping areas',
+          envImpact:
+            'Improves home thermal insulation and lowers auxiliary room heating energy demand',
           difficulty: 'medium',
           urgency: 'this-week',
         },
@@ -291,19 +310,32 @@ function getDynamicChatReply(question, _profile, aqiData, history = []) {
   const combinedQuery = qLower.length < 35 && prevTopics ? `${prevTopics} ${qLower}` : qLower;
   const hasMetro = isMetroCity(city);
 
-  if (combinedQuery.includes('kid') || combinedQuery.includes('play') || combinedQuery.includes('child')) {
+  if (
+    combinedQuery.includes('kid') ||
+    combinedQuery.includes('play') ||
+    combinedQuery.includes('child')
+  ) {
     return `In ${city} today, the AQI is ${aqi} (${cpcbCategory}). For children, outdoor exertion should be avoided or strictly limited to the afternoon (1–4 PM) because their breathing rate is higher (+25% lung intake factor). Evening outdoor play is not recommended today.`;
   }
   if (combinedQuery.includes('ventilate') || combinedQuery.includes('window')) {
     return `The best time to ventilate in ${city} today is between 1:00 PM and 3:30 PM for about 15 minutes when surface temperatures rise and smog disperses. Keep windows firmly closed during early morning and late evening when ambient pollution peaks.`;
   }
-  if (combinedQuery.includes('commute') || combinedQuery.includes('travel') || combinedQuery.includes('bike') || combinedQuery.includes('transit')) {
+  if (
+    combinedQuery.includes('commute') ||
+    combinedQuery.includes('travel') ||
+    combinedQuery.includes('bike') ||
+    combinedQuery.includes('transit')
+  ) {
     const transitOption = hasMetro
       ? 'opt for the Metro or an enclosed AC bus to avoid road-level exhaust plumes'
       : 'opt for an enclosed AC city/electric bus or carpool with cabin recirculation on, avoiding open two-wheelers and autos';
     return `For commuting in ${city} at AQI ${aqi} (${cpcbCategory}), an N95 mask is essential for open transit, two-wheelers, and walking. If possible, ${transitOption}. Keep car ventilation on internal recirculation.`;
   }
-  if (combinedQuery.includes('senior') || combinedQuery.includes('elder') || combinedQuery.includes('asthma')) {
+  if (
+    combinedQuery.includes('senior') ||
+    combinedQuery.includes('elder') ||
+    combinedQuery.includes('asthma')
+  ) {
     return `With PM2.5 at ${pm25} µg/m³ (${cpcbCategory}), seniors and individuals with respiratory conditions should remain indoors with windows shut, avoid morning balcony walks, and ensure prescription inhalers are readily accessible.`;
   }
 

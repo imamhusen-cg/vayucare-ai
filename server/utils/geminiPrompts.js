@@ -1,9 +1,5 @@
 // @ts-check
-const {
-  getCPCBScaleCategory,
-  enforceParticulatePhysics,
-  isMetroCity,
-} = require('./cpcb');
+const { getCPCBScaleCategory, enforceParticulatePhysics, isMetroCity } = require('./cpcb');
 
 const ALLOWED_COMMUTE_MODES = new Set([
   'Cycle',
@@ -41,7 +37,11 @@ function sanitizeAQIData(aqiData) {
   const aqi = Number.isFinite(rawAqi) ? Math.min(1000, Math.max(0, Math.round(rawAqi))) : 0;
   const rawPm25 = aqiData?.pm25 != null ? Number(aqiData.pm25) : null;
   const rawPm10 = aqiData?.pm10 != null ? Number(aqiData.pm10) : null;
-  const { pm25, pm10, pm25Estimated, pm10Estimated } = enforceParticulatePhysics(aqi, rawPm25, rawPm10);
+  const { pm25, pm10, pm25Estimated, pm10Estimated } = enforceParticulatePhysics(
+    aqi,
+    rawPm25,
+    rawPm10
+  );
 
   const rawNo2 = Number(aqiData?.no2);
   const rawO3 = Number(aqiData?.o3);
@@ -66,7 +66,13 @@ function sanitizeHistory(rawHistory) {
   if (!Array.isArray(rawHistory)) return [];
   return rawHistory
     .slice(-6)
-    .filter((turn) => turn && (turn.role === 'user' || turn.role === 'assistant') && typeof turn.text === 'string' && turn.text.trim())
+    .filter(
+      (turn) =>
+        turn &&
+        (turn.role === 'user' || turn.role === 'assistant') &&
+        typeof turn.text === 'string' &&
+        turn.text.trim()
+    )
     .map((turn) => ({
       role: turn.role,
       text: sanitizeString(turn.text, 300),
@@ -161,9 +167,10 @@ function buildChatPrompt(question, profile, aqiData, history) {
   const pm10 = aqiData.pm10;
   const cpcbCategory = aqiData.aqiCategory || getCPCBScaleCategory(aqi);
   const hasMetro = isMetroCity(city);
-  const historyBlock = history.length > 0
-    ? `\nRECENT CONVERSATION CONTEXT (last ${history.length} turns):\n${history.map((h) => `${h.role === 'user' ? 'User' : 'Copilot'}: ${h.text}`).join('\n')}\n`
-    : '';
+  const historyBlock =
+    history.length > 0
+      ? `\nRECENT CONVERSATION CONTEXT (last ${history.length} turns):\n${history.map((h) => `${h.role === 'user' ? 'User' : 'Copilot'}: ${h.text}`).join('\n')}\n`
+      : '';
 
   return `You are VayuCare Copilot, an elite real-time atmospheric intelligence and air quality health advisor for citizens in India.${historyBlock}
 
@@ -204,9 +211,10 @@ Key Focus: Postponing elder morning walks until after 12:00 PM, keeping prescrip
 Key Focus: Society-wide community safeguards, equipping security guards and maintenance staff with N95 masks, strictly banning dry sweeping of society driveways (mandate wet-sprinkling), banning leaf and waste burning, creating clean-air community rooms in the clubhouse, and restricting exterior diesel generator idling.`,
   };
 
-  const languageDirective = language === 'hi'
-    ? 'LANGUAGE: Write the entire bulletin in fluent, natural Hindi (Devanagari script) with WhatsApp formatting (*bold* headings and clean bullets). Use accessible words that Indian residents and parents understand easily.'
-    : 'LANGUAGE: Write in clear, crisp Indian English with WhatsApp formatting (*bold* headings and clean bullets).';
+  const languageDirective =
+    language === 'hi'
+      ? 'LANGUAGE: Write the entire bulletin in fluent, natural Hindi (Devanagari script) with WhatsApp formatting (*bold* headings and clean bullets). Use accessible words that Indian residents and parents understand easily.'
+      : 'LANGUAGE: Write in clear, crisp Indian English with WhatsApp formatting (*bold* headings and clean bullets).';
 
   return `You are VayuCare AI, generating a WhatsApp Community Advisory Bulletin for Indian citizens.
 

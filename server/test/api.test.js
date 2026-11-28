@@ -9,6 +9,9 @@ const {
   BoundedTTLCache,
 } = require('../utils/cpcb');
 const { getDynamicAdvisory } = require('../utils/advisories');
+const { isIndianStation, sanitizeQuery, formatStationData } = require('../utils/waqiHelpers');
+const { isLikelyValidKey, cleanAndParseJSON } = require('../utils/geminiClient');
+const { sanitizeProfile, sanitizeHistory } = require('../utils/geminiPrompts');
 
 describe('Server CPCB Utilities & Cache', () => {
   test('BoundedTTLCache stores, refreshes LRU order, evicts oldest, and expires by TTL', async () => {
@@ -43,6 +46,37 @@ describe('Server CPCB Utilities & Cache', () => {
       assert.ok(en.includes('Delhi') && en.includes('240'));
       assert.ok(hi.includes('Delhi') && hi.includes('240'));
     }
+  });
+
+  test('waqiHelpers validates Indian stations, sanitizes queries, and formats station telemetry', () => {
+    assert.equal(sanitizeQuery('Delhi <script>'), 'Delhi script');
+    assert.equal(isIndianStation('Anand Vihar, Delhi', 'india/delhi/anand-vihar', 'IN'), true);
+    assert.equal(isIndianStation('Tokyo', 'japan/tokyo', 'JP'), false);
+
+    const formatted = formatStationData(
+      { aqi: 185, idx: 8182, city: { name: 'Pusa, Delhi, India' }, iaqi: { pm25: { v: 95 } } },
+      'Delhi'
+    );
+    assert.equal(formatted.aqi, 185);
+    assert.equal(formatted.stationUid, 8182);
+    assert.ok(formatted.pm10 > formatted.pm25);
+  });
+
+  test('geminiClient and geminiPrompts validate keys, parse fenced JSON, and sanitize inputs', () => {
+    assert.equal(isLikelyValidKey('your_api_key_here_123456'), false);
+    assert.equal(isLikelyValidKey('AIzaSyB9xProdTokenValue1234567890'), true);
+    assert.deepEqual(cleanAndParseJSON('```json\n{"ok":true}\n```'), { ok: true });
+
+    const prof = sanitizeProfile({ city: '<b>Pune</b>', commuteMode: 'InvalidMode', hasKids: 1 });
+    assert.equal(prof.city, 'bPune/b');
+    assert.equal(prof.commuteMode, 'Car with AC');
+    assert.equal(
+      sanitizeHistory([
+        { role: 'system', text: 'skip' },
+        { role: 'user', text: 'hi' },
+      ]).length,
+      1
+    );
   });
 });
 

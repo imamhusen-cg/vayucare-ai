@@ -32,9 +32,27 @@ const mockGuidance: GuidanceResponse = {
   data: {
     summary: { alertLevel: 'moderate', headline: 'Moderate air', mainRisk: 'PM2.5 elevated' },
     routinePlanner: {
-      morning: { timeWindow: '6-9 AM', recommendation: 'Keep windows closed.', actions: ['Stay in'], maskRequired: true, outdoorSafe: false },
-      afternoon: { timeWindow: '12-4 PM', recommendation: 'Brief errands ok.', actions: ['Bundle'], maskRequired: false, outdoorSafe: true },
-      evening: { timeWindow: '5-9 PM', recommendation: 'Traffic peak.', actions: ['Seal home'], maskRequired: true, outdoorSafe: false },
+      morning: {
+        timeWindow: '6-9 AM',
+        recommendation: 'Keep windows closed.',
+        actions: ['Stay in'],
+        maskRequired: true,
+        outdoorSafe: false,
+      },
+      afternoon: {
+        timeWindow: '12-4 PM',
+        recommendation: 'Brief errands ok.',
+        actions: ['Bundle'],
+        maskRequired: false,
+        outdoorSafe: true,
+      },
+      evening: {
+        timeWindow: '5-9 PM',
+        recommendation: 'Traffic peak.',
+        actions: ['Seal home'],
+        maskRequired: true,
+        outdoorSafe: false,
+      },
       commuteAdvice: 'Use cabin recirculation.',
       errandBundling: 'Batch errands midday.',
     },
@@ -66,7 +84,9 @@ describe('AppContext state & request orchestration', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.mocked(aqiService.fetchAQI).mockImplementation(async (city) => makeAQI(city));
-    vi.mocked(aqiService.fetchStationByUid).mockResolvedValue(makeAQI('Mumbai', 'Bandra Kurla Complex', 110));
+    vi.mocked(aqiService.fetchStationByUid).mockResolvedValue(
+      makeAQI('Mumbai', 'Bandra Kurla Complex', 110)
+    );
     vi.mocked(geminiService.fetchGuidance).mockResolvedValue(mockGuidance);
   });
 

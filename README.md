@@ -111,11 +111,11 @@ WAQI Live CPCB Ingestion     Google Gemini Flash (3.x/Latest) Deterministic Fall
 
 ## 🧪 Automated Testing & Coverage
 
-VayuCare AI includes **74 automated tests across 15 suites** (62 frontend Vitest + 12 backend `node:test`), verified in CI alongside **ESLint** (`0` warnings/errors) and **strict TypeScript** (`tsc --noEmit`):
+VayuCare AI includes **81 automated tests across 16 suites** (67 frontend Vitest + 14 backend `node:test`), verified in CI alongside **ESLint** (`0` warnings/errors), **Prettier formatting** (`format:check`), and **strict TypeScript** (`tsc --noEmit` + `tsconfig.server.json` `@ts-check`):
 
 ```bash
-# Run ESLint & strict TypeScript verification
-npm run lint && npm run typecheck
+# Run ESLint, Prettier format check & client+server TypeScript verification
+npm run lint && npm run format:check && npm run typecheck
 
 # Run both Frontend & Backend test suites
 npm run test:all
@@ -134,15 +134,16 @@ npm run test:coverage
 | `src/utils/diurnal.test.ts` | Vitest | **3** | 24-hour diurnal curve anchoring to current hour live AQI, verdicts, and SVG Bezier spline generation. |
 | `src/utils/stationRadar.test.ts` | Vitest | **2** | Spatial airshed pocket generation across Delhi, Mumbai, Bengaluru, and procedural Indian cities. |
 | `src/utils/storage.test.ts` | Vitest | **3** | LocalStorage profile persistence, corrupt-JSON recovery, SWR city AQI caching, and Copilot history caps. |
+| `src/utils/markdown.test.tsx` | Vitest | **2** | Copilot safe inline markdown parsing, headings, bullets, and blank line rendering. |
 | `src/utils/advisories.test.ts` | Vitest | **2** | WhatsApp RWA advisory generation in English and Hindi for family and community audiences. |
 | `src/constants/presets.test.ts` | Vitest | **2** | Completeness and validity of demo presets and Indian city registry. |
-| `src/hooks/useAnimatedNumber.test.ts` | Vitest | **4** | Initial render value, RAF easing interpolation, decimal rounding, reduced motion support. |
+| `src/hooks/useAnimatedNumber.test.ts` | Vitest | **5** | Initial render value, RAF easing loop interpolation, decimal rounding, reduced motion support. |
 | `src/context/AppContext.test.tsx` | Vitest | **3** | Profile state persistence, last-known cache SWR, station switching, preset loading. |
 | `src/components/ErrorBoundary.test.tsx` | Vitest | **2** | Runtime exception boundary isolation and accessible recovery fallback UI. |
-| `src/components/Components.test.tsx` | Vitest | **5** | Rendering of Bento cards, ActionImpactCard ranker, badges, guidance skeleton, accessibility attributes. |
+| `src/components/Components.test.tsx` | Vitest | **7** | Rendering of Bento cards, Header actions, ChatDrawer interaction, ActionImpactCard ranker, badges, and accessibility attributes. |
 | `src/services/services.test.ts` | Vitest | **4** | AQI fetch logic, geo-lookup, station search, Gemini service fallbacks. |
 | `server/test/api.test.js (API)` | Node:Test | **9** | `/api/health` + Helmet headers, `/api/aqi/city`, `/api/aqi/search`, `/api/aqi/station`, `/api/aqi/geo`, `/api/gemini/guidance`, multi-turn `/api/gemini/chat`, `/api/gemini/advisory`, 404 handler. |
-| `server/test/api.test.js (Utils)`| Node:Test | **3** | LRU cache eviction, TTL expiry, sensor pass-through & fallback estimation, bulletin generation. |
+| `server/test/api.test.js (Utils)`| Node:Test | **5** | LRU cache eviction, TTL expiry, Indian station validation, Gemini key/JSON helpers, prompt sanitization, bulletin generation. |
 
 ---
 

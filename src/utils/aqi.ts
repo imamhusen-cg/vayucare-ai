@@ -49,39 +49,48 @@ export function getAQIBadgeClass(aqi: number): string {
  * - Very Poor (301–400):         Red #EF4444
  * - Severe (401–500):            Crimson #BE123C
  */
-export function getAQIAmbientGlowColor(aqi: number): { hex: string; rgba: string; gradient: string } {
+export function getAQIAmbientGlowColor(aqi: number): {
+  hex: string;
+  rgba: string;
+  gradient: string;
+} {
   if (isNaN(aqi) || aqi <= 100) {
     return {
       hex: '#10B981',
       rgba: 'rgba(16, 185, 129, 0.18)',
-      gradient: 'radial-gradient(circle at 35% 25%, rgba(16, 185, 129, 0.18) 0%, rgba(6, 9, 15, 0) 70%)',
+      gradient:
+        'radial-gradient(circle at 35% 25%, rgba(16, 185, 129, 0.18) 0%, rgba(6, 9, 15, 0) 70%)',
     };
   }
   if (aqi <= 200) {
     return {
       hex: '#F59E0B',
       rgba: 'rgba(245, 158, 11, 0.18)',
-      gradient: 'radial-gradient(circle at 35% 25%, rgba(245, 158, 11, 0.18) 0%, rgba(6, 9, 15, 0) 70%)',
+      gradient:
+        'radial-gradient(circle at 35% 25%, rgba(245, 158, 11, 0.18) 0%, rgba(6, 9, 15, 0) 70%)',
     };
   }
   if (aqi <= 300) {
     return {
       hex: '#F97316',
       rgba: 'rgba(249, 115, 22, 0.19)',
-      gradient: 'radial-gradient(circle at 35% 25%, rgba(249, 115, 22, 0.19) 0%, rgba(6, 9, 15, 0) 70%)',
+      gradient:
+        'radial-gradient(circle at 35% 25%, rgba(249, 115, 22, 0.19) 0%, rgba(6, 9, 15, 0) 70%)',
     };
   }
   if (aqi <= 400) {
     return {
       hex: '#EF4444',
       rgba: 'rgba(239, 68, 68, 0.20)',
-      gradient: 'radial-gradient(circle at 35% 25%, rgba(239, 68, 68, 0.20) 0%, rgba(6, 9, 15, 0) 70%)',
+      gradient:
+        'radial-gradient(circle at 35% 25%, rgba(239, 68, 68, 0.20) 0%, rgba(6, 9, 15, 0) 70%)',
     };
   }
   return {
     hex: '#BE123C',
     rgba: 'rgba(190, 18, 60, 0.22)',
-    gradient: 'radial-gradient(circle at 35% 25%, rgba(190, 18, 60, 0.22) 0%, rgba(6, 9, 15, 0) 70%)',
+    gradient:
+      'radial-gradient(circle at 35% 25%, rgba(190, 18, 60, 0.22) 0%, rgba(6, 9, 15, 0) 70%)',
   };
 }
 
@@ -170,9 +179,19 @@ export function enforceParticulatePhysics(
  * Metro-City Registry: Official Indian cities with operational Metro rapid rail networks
  */
 export const METRO_CITIES = [
-  'delhi', 'new delhi', 'noida', 'gurugram', 'gurgaon', 'faridabad', 'ghaziabad', 'greater noida',
-  'mumbai', 'navi mumbai', 'thane',
-  'bengaluru', 'bangalore',
+  'delhi',
+  'new delhi',
+  'noida',
+  'gurugram',
+  'gurgaon',
+  'faridabad',
+  'ghaziabad',
+  'greater noida',
+  'mumbai',
+  'navi mumbai',
+  'thane',
+  'bengaluru',
+  'bangalore',
   'kolkata',
   'hyderabad',
   'chennai',
@@ -182,13 +201,13 @@ export const METRO_CITIES = [
   'kochi',
   'ahmedabad',
   'nagpur',
-  'kanpur'
+  'kanpur',
 ];
 
 export function isMetroCity(cityName: string): boolean {
   if (!cityName) return false;
   const name = cityName.toLowerCase().trim();
-  return METRO_CITIES.some(m => name.includes(m) || m.includes(name));
+  return METRO_CITIES.some((m) => name.includes(m) || m.includes(name));
 }
 
 export function formatTimeAgo(iso: string): string {

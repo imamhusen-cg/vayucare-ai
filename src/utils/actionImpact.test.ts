@@ -57,7 +57,7 @@ describe('Action Impact Ranker', () => {
     };
 
     const actions = rankTopActions(purifierProfile, sampleAQI);
-    const ids = actions.map(a => a.id);
+    const ids = actions.map((a) => a.id);
     expect(ids).not.toContain('hepa-purifier');
     expect(ids).not.toContain('n95-mask');
   });

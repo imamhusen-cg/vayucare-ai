@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  normalizeCommuteMode,
-  getAmbientPM25,
-  calculateExposureMetrics,
-} from './exposure';
+import { normalizeCommuteMode, getAmbientPM25, calculateExposureMetrics } from './exposure';
 import type { UserProfile, AQIData } from '../types';
 
 describe('Exposure & Inhalation Engine', () => {
@@ -70,7 +66,9 @@ describe('Exposure & Inhalation Engine', () => {
       expect(exposure.totalSavedDoseUg).toBeGreaterThan(0);
       expect(exposure.totalProtectedDoseUg).toBeLessThan(exposure.baselineUnprotectedDoseUg);
       expect(exposure.homeAirProtectionPct).toBeGreaterThan(0);
-      expect(exposure.totalMitigationPct).toBe(exposure.homeAirProtectionPct + exposure.commuteProtectionPct);
+      expect(exposure.totalMitigationPct).toBe(
+        exposure.homeAirProtectionPct + exposure.commuteProtectionPct
+      );
     });
 
     it('switching to enclosed commute with AC car or metro adds commute protection', () => {
@@ -104,7 +102,9 @@ describe('Exposure & Inhalation Engine', () => {
       const baseExposure = calculateExposureMetrics(baseProfile, sampleAQI);
       const vulnExposure = calculateExposureMetrics(vulnerableProfile, sampleAQI);
 
-      expect(vulnExposure.baselineUnprotectedDoseUg).toBeGreaterThan(baseExposure.baselineUnprotectedDoseUg);
+      expect(vulnExposure.baselineUnprotectedDoseUg).toBeGreaterThan(
+        baseExposure.baselineUnprotectedDoseUg
+      );
       expect(vulnExposure.vulnerabilityLabel).toContain('Child');
     });
 
@@ -114,7 +114,9 @@ describe('Exposure & Inhalation Engine', () => {
 
       expect(exposure.cigsBefore).toBeGreaterThan(0);
       expect(exposure.cigsAfter).toBeLessThanOrEqual(exposure.cigsBefore);
-      expect(exposure.cigsSaved).toBe(Number((exposure.cigsBefore - exposure.cigsAfter).toFixed(1)));
+      expect(exposure.cigsSaved).toBe(
+        Number((exposure.cigsBefore - exposure.cigsAfter).toFixed(1))
+      );
     });
   });
 

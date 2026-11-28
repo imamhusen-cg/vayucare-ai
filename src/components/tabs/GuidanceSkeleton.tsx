@@ -35,7 +35,9 @@ export function GuidanceSkeleton({
                 <div className="h-5 w-28 bg-ink-800 rounded-md animate-pulse" />
               </div>
               <div className="h-10 w-full bg-ink-850 rounded-lg animate-pulse" />
-              {variant === 'routine' && <div className="h-12 w-full bg-ink-900 rounded-lg animate-pulse" />}
+              {variant === 'routine' && (
+                <div className="h-12 w-full bg-ink-900 rounded-lg animate-pulse" />
+              )}
             </>
           )}
         </div>

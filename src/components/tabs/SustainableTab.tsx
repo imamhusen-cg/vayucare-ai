@@ -35,7 +35,13 @@ export function SustainableTab() {
   const { guidanceData, isLoadingGuidance } = useApp();
 
   if (isLoadingGuidance || !guidanceData) {
-    return <GuidanceSkeleton message="Synthesizing Sustainable Actions via Gemini..." cardCount={3} variant="sustainable" />;
+    return (
+      <GuidanceSkeleton
+        message="Synthesizing Sustainable Actions via Gemini..."
+        cardCount={3}
+        variant="sustainable"
+      />
+    );
   }
 
   return (
@@ -57,12 +63,24 @@ export function SustainableTab() {
                 <div>
                   <h3 className="text-sm font-medium text-ink-100">{alt.action}</h3>
                   <div className="flex flex-wrap items-center gap-2 mt-1.5 font-mono text-[11px]">
-                    <span className={`px-2 py-0.5 rounded border ${getDifficultyBadge(alt.difficulty)}`}>
-                      {alt.difficulty === 'easy' ? 'Low friction' : alt.difficulty === 'medium' ? 'Moderate effort' : 'High effort'}
+                    <span
+                      className={`px-2 py-0.5 rounded border ${getDifficultyBadge(alt.difficulty)}`}
+                    >
+                      {alt.difficulty === 'easy'
+                        ? 'Low friction'
+                        : alt.difficulty === 'medium'
+                          ? 'Moderate effort'
+                          : 'High effort'}
                     </span>
-                    <span className={`px-2 py-0.5 rounded border ${getUrgencyBadge(alt.urgency)} flex items-center gap-1`}>
+                    <span
+                      className={`px-2 py-0.5 rounded border ${getUrgencyBadge(alt.urgency)} flex items-center gap-1`}
+                    >
                       <Clock className="w-3 h-3" />
-                      {alt.urgency === 'today' ? 'Implement today' : alt.urgency === 'this-week' ? 'This week' : 'Long-term habit'}
+                      {alt.urgency === 'today'
+                        ? 'Implement today'
+                        : alt.urgency === 'this-week'
+                          ? 'This week'
+                          : 'Long-term habit'}
                     </span>
                   </div>
                 </div>

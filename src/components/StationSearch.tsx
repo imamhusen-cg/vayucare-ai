@@ -5,8 +5,17 @@ import { getAQIBadgeClass } from '../utils/aqi';
 import type { StationSearchResult } from '../types';
 
 const POPULAR_INDIAN_CITIES = [
-  'Delhi', 'Mumbai', 'Bengaluru', 'Kolkata', 'Hyderabad',
-  'Chennai', 'Pune', 'Kota', 'Kochi', 'Jaipur', 'Lucknow'
+  'Delhi',
+  'Mumbai',
+  'Bengaluru',
+  'Kolkata',
+  'Hyderabad',
+  'Chennai',
+  'Pune',
+  'Kota',
+  'Kochi',
+  'Jaipur',
+  'Lucknow',
 ];
 
 interface StationSearchProps {
@@ -74,13 +83,14 @@ export function StationSearch({ activeCity, onSelectCity, onSelectStation }: Sta
   return (
     <div ref={searchContainerRef} className="relative space-y-2">
       <div className="flex items-center justify-between">
-        <label htmlFor="indian-station-search" className="text-xs font-medium text-ink-300 flex items-center gap-1.5">
+        <label
+          htmlFor="indian-station-search"
+          className="text-xs font-medium text-ink-300 flex items-center gap-1.5"
+        >
           <Search className="w-3.5 h-3.5 text-ink-400" />
           Search city or monitoring station
         </label>
-        <span className="text-[10px] text-ink-500 font-mono">
-          CPCB India stations
-        </span>
+        <span className="text-[10px] text-ink-500 font-mono">CPCB India stations</span>
       </div>
 
       <div className="relative">
@@ -88,7 +98,7 @@ export function StationSearch({ activeCity, onSelectCity, onSelectStation }: Sta
           id="indian-station-search"
           type="text"
           value={searchQuery}
-          onChange={e => {
+          onChange={(e) => {
             const val = e.target.value;
             setSearchQuery(val);
             if (val.trim().length < 2) {
@@ -151,7 +161,9 @@ export function StationSearch({ activeCity, onSelectCity, onSelectStation }: Sta
                   </p>
                 </div>
                 {!isNaN(aqiNum) && aqiNum > 0 ? (
-                  <span className={`text-xs font-mono px-2 py-0.5 rounded border ${getAQIBadgeClass(aqiNum)} flex-shrink-0`}>
+                  <span
+                    className={`text-xs font-mono px-2 py-0.5 rounded border ${getAQIBadgeClass(aqiNum)} flex-shrink-0`}
+                  >
                     AQI {aqiNum}
                   </span>
                 ) : (
@@ -174,7 +186,7 @@ export function StationSearch({ activeCity, onSelectCity, onSelectStation }: Sta
       {/* Quick Indian City Chips */}
       <div className="flex flex-wrap items-center gap-1.5 pt-1">
         <span className="text-[11px] text-ink-500 mr-0.5 sm:mr-1">Quick select:</span>
-        {POPULAR_INDIAN_CITIES.map(c => (
+        {POPULAR_INDIAN_CITIES.map((c) => (
           <button
             key={c}
             type="button"

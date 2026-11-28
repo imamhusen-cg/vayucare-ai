@@ -14,7 +14,7 @@ export function PresetBanner() {
             <span className="hidden xs:inline">Scenarios:</span>
           </span>
           <div className="flex items-center gap-1.5">
-            {DEMO_PRESETS.map(preset => {
+            {DEMO_PRESETS.map((preset) => {
               const p = preset.profile;
               const isSelected =
                 profile.city === p.city &&
@@ -23,7 +23,8 @@ export function PresetBanner() {
                 profile.hasRespiratoryIssues === p.hasRespiratoryIssues &&
                 profile.commuteMode === p.commuteMode &&
                 profile.hasAirPurifier === p.hasAirPurifier;
-              const Icon = preset.icon === 'users' ? Users : preset.icon === 'train' ? TrainFront : Bike;
+              const Icon =
+                preset.icon === 'users' ? Users : preset.icon === 'train' ? TrainFront : Bike;
 
               return (
                 <button

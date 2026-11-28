@@ -1,4 +1,12 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useEffect,
+  useRef,
+  useMemo,
+} from 'react';
 import type { AQIData, UserProfile, GuidanceData, ChatMessage } from '../types';
 import { fetchAQI, fetchStationByUid, fetchAQIByGeo } from '../services/aqiService';
 import { fetchGuidance } from '../services/geminiService';
@@ -80,32 +88,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // Prevents profile-options effect from firing a redundant guidance call on the same render as a city change
   const lastFetchedCityRef = useRef<string | null>(null);
 
-  const loadGuidance = useCallback(async (targetProfile: UserProfile, data: AQIData, silentError = false) => {
-    guidanceAbortRef.current?.abort();
-    const controller = new AbortController();
-    guidanceAbortRef.current = controller;
-    const reqId = ++guidanceReqIdRef.current;
+  const loadGuidance = useCallback(
+    async (targetProfile: UserProfile, data: AQIData, silentError = false) => {
+      guidanceAbortRef.current?.abort();
+      const controller = new AbortController();
+      guidanceAbortRef.current = controller;
+      const reqId = ++guidanceReqIdRef.current;
 
-    setIsLoadingGuidance(true);
-    if (!silentError) setGuidanceError(null);
+      setIsLoadingGuidance(true);
+      if (!silentError) setGuidanceError(null);
 
-    try {
-      const guidance = await fetchGuidance(targetProfile, data, controller.signal);
-      if (reqId !== guidanceReqIdRef.current) return;
-      setGuidanceData(guidance.data);
-      setGuidanceSource(guidance.source);
-      setGuidanceError(null);
-    } catch (err) {
-      if (isAbortError(err) || reqId !== guidanceReqIdRef.current) return;
-      if (!silentError) {
-        setGuidanceError('Failed to load AI guidance.');
+      try {
+        const guidance = await fetchGuidance(targetProfile, data, controller.signal);
+        if (reqId !== guidanceReqIdRef.current) return;
+        setGuidanceData(guidance.data);
+        setGuidanceSource(guidance.source);
+        setGuidanceError(null);
+      } catch (err) {
+        if (isAbortError(err) || reqId !== guidanceReqIdRef.current) return;
+        if (!silentError) {
+          setGuidanceError('Failed to load AI guidance.');
+        }
+      } finally {
+        if (reqId === guidanceReqIdRef.current) {
+          setIsLoadingGuidance(false);
+        }
       }
-    } finally {
-      if (reqId === guidanceReqIdRef.current) {
-        setIsLoadingGuidance(false);
-      }
-    }
-  }, []);
+    },
+    []
+  );
 
   const refreshAQI = useCallback(async () => {
     const activeProfile = profileRef.current;
@@ -145,43 +156,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [loadGuidance]);
 
-  const selectStation = useCallback(async (uid: number, stationCity?: string) => {
-    aqiAbortRef.current?.abort();
-    const controller = new AbortController();
-    aqiAbortRef.current = controller;
-    const reqId = ++aqiReqIdRef.current;
+  const selectStation = useCallback(
+    async (uid: number, stationCity?: string) => {
+      aqiAbortRef.current?.abort();
+      const controller = new AbortController();
+      aqiAbortRef.current = controller;
+      const reqId = ++aqiReqIdRef.current;
 
-    setIsLoadingAQI(true);
-    setAqiError(null);
+      setIsLoadingAQI(true);
+      setAqiError(null);
 
-    try {
-      const data = await fetchStationByUid(uid, controller.signal);
-      if (reqId !== aqiReqIdRef.current) return;
+      try {
+        const data = await fetchStationByUid(uid, controller.signal);
+        if (reqId !== aqiReqIdRef.current) return;
 
-      setAqiData(data);
-      const currentProfile = profileRef.current;
-      const newCity = stationCity || data.city || currentProfile.city;
-      const nextProfile = newCity && newCity !== currentProfile.city
-        ? { ...currentProfile, city: newCity }
-        : currentProfile;
+        setAqiData(data);
+        const currentProfile = profileRef.current;
+        const newCity = stationCity || data.city || currentProfile.city;
+        const nextProfile =
+          newCity && newCity !== currentProfile.city
+            ? { ...currentProfile, city: newCity }
+            : currentProfile;
 
-      if (nextProfile !== currentProfile) {
-        skipNextCityFetchRef.current = true;
-        lastFetchedCityRef.current = newCity;
-        setProfileState(nextProfile);
-        persistProfile(nextProfile);
+        if (nextProfile !== currentProfile) {
+          skipNextCityFetchRef.current = true;
+          lastFetchedCityRef.current = newCity;
+          setProfileState(nextProfile);
+          persistProfile(nextProfile);
+        }
+
+        await loadGuidance(nextProfile, data);
+      } catch (err) {
+        if (isAbortError(err) || reqId !== aqiReqIdRef.current) return;
+        setAqiError('Could not load station data.');
+      } finally {
+        if (reqId === aqiReqIdRef.current) {
+          setIsLoadingAQI(false);
+        }
       }
-
-      await loadGuidance(nextProfile, data);
-    } catch (err) {
-      if (isAbortError(err) || reqId !== aqiReqIdRef.current) return;
-      setAqiError('Could not load station data.');
-    } finally {
-      if (reqId === aqiReqIdRef.current) {
-        setIsLoadingAQI(false);
-      }
-    }
-  }, [loadGuidance]);
+    },
+    [loadGuidance]
+  );
 
   const selectCurrentLocation = useCallback(async () => {
     if (!navigator.geolocation) {
@@ -212,9 +227,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             setAqiData(data);
             const currentProfile = profileRef.current;
             const newCity = data.city || currentProfile.city;
-            const nextProfile = newCity !== currentProfile.city
-              ? { ...currentProfile, city: newCity }
-              : currentProfile;
+            const nextProfile =
+              newCity !== currentProfile.city
+                ? { ...currentProfile, city: newCity }
+                : currentProfile;
 
             if (nextProfile !== currentProfile) {
               skipNextCityFetchRef.current = true;
@@ -230,7 +246,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               resolve();
               return;
             }
-            const msg = err instanceof Error ? err.message : 'Could not fetch air quality for your location.';
+            const msg =
+              err instanceof Error ? err.message : 'Could not fetch air quality for your location.';
             setAqiError(msg);
             reject(err);
           } finally {
@@ -245,7 +262,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setIsLoadingAQI(false);
           let message = 'Location access was denied.';
           if (error.code === error.TIMEOUT) message = 'Location request timed out.';
-          if (error.code === error.POSITION_UNAVAILABLE) message = 'Location information unavailable.';
+          if (error.code === error.POSITION_UNAVAILABLE)
+            message = 'Location information unavailable.';
           setAqiError(message);
           reject(new Error(message));
         },
@@ -259,15 +277,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     persistProfile(newProfile);
   }, []);
 
-  const loadPreset = useCallback((presetId: string) => {
-    const preset = DEMO_PRESETS.find(p => p.id === presetId);
-    if (preset) {
-      setProfile(preset.profile);
-    }
-  }, [setProfile]);
+  const loadPreset = useCallback(
+    (presetId: string) => {
+      const preset = DEMO_PRESETS.find((p) => p.id === presetId);
+      if (preset) {
+        setProfile(preset.profile);
+      }
+    },
+    [setProfile]
+  );
 
   const addChatMessage = useCallback((msg: ChatMessage) => {
-    setChatMessages(prev => {
+    setChatMessages((prev) => {
       const next = [...prev, msg].slice(-20);
       persistChat(next);
       return next;
@@ -311,55 +332,54 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const value = useMemo<AppContextType>(() => ({
-    profile,
-    aqiData,
-    guidanceData,
-    guidanceSource,
-    chatMessages,
-    isLoadingAQI,
-    isLoadingGuidance,
-    isLocating,
-    aqiError,
-    guidanceError,
-    activeTab,
-    chatOpen,
-    setProfile,
-    loadPreset,
-    refreshAQI,
-    selectStation,
-    selectCurrentLocation,
-    addChatMessage,
-    clearChat,
-    setActiveTab,
-    setChatOpen,
-  }), [
-    profile,
-    aqiData,
-    guidanceData,
-    guidanceSource,
-    chatMessages,
-    isLoadingAQI,
-    isLoadingGuidance,
-    isLocating,
-    aqiError,
-    guidanceError,
-    activeTab,
-    chatOpen,
-    setProfile,
-    loadPreset,
-    refreshAQI,
-    selectStation,
-    selectCurrentLocation,
-    addChatMessage,
-    clearChat,
-  ]);
-
-  return (
-    <AppContext.Provider value={value}>
-      {children}
-    </AppContext.Provider>
+  const value = useMemo<AppContextType>(
+    () => ({
+      profile,
+      aqiData,
+      guidanceData,
+      guidanceSource,
+      chatMessages,
+      isLoadingAQI,
+      isLoadingGuidance,
+      isLocating,
+      aqiError,
+      guidanceError,
+      activeTab,
+      chatOpen,
+      setProfile,
+      loadPreset,
+      refreshAQI,
+      selectStation,
+      selectCurrentLocation,
+      addChatMessage,
+      clearChat,
+      setActiveTab,
+      setChatOpen,
+    }),
+    [
+      profile,
+      aqiData,
+      guidanceData,
+      guidanceSource,
+      chatMessages,
+      isLoadingAQI,
+      isLoadingGuidance,
+      isLocating,
+      aqiError,
+      guidanceError,
+      activeTab,
+      chatOpen,
+      setProfile,
+      loadPreset,
+      refreshAQI,
+      selectStation,
+      selectCurrentLocation,
+      addChatMessage,
+      clearChat,
+    ]
   );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
 export function useApp() {

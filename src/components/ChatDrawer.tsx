@@ -1,7 +1,18 @@
 import { useState, useRef, useEffect } from 'react';
-import { 
-  X, Send, Share2, Copy, Check, Sparkles, 
-  Bot, Wind, Compass, HeartPulse, Baby, MapPin, Trash2 
+import {
+  X,
+  Send,
+  Share2,
+  Copy,
+  Check,
+  Sparkles,
+  Bot,
+  Wind,
+  Compass,
+  HeartPulse,
+  Baby,
+  MapPin,
+  Trash2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { sendChatMessage } from '../services/geminiService';
@@ -11,14 +22,31 @@ import { renderCopilotMessage } from '../utils/markdown';
 import type { ChatMessage } from '../types';
 
 const SMART_PROMPT_CHIPS = [
-  { label: 'Outdoor safety for children', icon: Baby, query: 'Can my kids play outside today given current AQI?' },
-  { label: 'Home ventilation hours', icon: Wind, query: 'Best time to open windows and ventilate my home today?' },
-  { label: 'Commute exposure reduction', icon: Compass, query: 'How should I modify my commute today to reduce inhaled PM2.5?' },
-  { label: 'Vulnerable & elder care', icon: HeartPulse, query: 'What precautions should seniors and respiratory patients take right now?' }
+  {
+    label: 'Outdoor safety for children',
+    icon: Baby,
+    query: 'Can my kids play outside today given current AQI?',
+  },
+  {
+    label: 'Home ventilation hours',
+    icon: Wind,
+    query: 'Best time to open windows and ventilate my home today?',
+  },
+  {
+    label: 'Commute exposure reduction',
+    icon: Compass,
+    query: 'How should I modify my commute today to reduce inhaled PM2.5?',
+  },
+  {
+    label: 'Vulnerable & elder care',
+    icon: HeartPulse,
+    query: 'What precautions should seniors and respiratory patients take right now?',
+  },
 ];
 
 export function ChatDrawer() {
-  const { chatOpen, setChatOpen, chatMessages, addChatMessage, clearChat, profile, aqiData } = useApp();
+  const { chatOpen, setChatOpen, chatMessages, addChatMessage, clearChat, profile, aqiData } =
+    useApp();
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -79,7 +107,13 @@ export function ChatDrawer() {
 
     try {
       const historyTurns = chatMessages.slice(-4).map((m) => ({ role: m.role, text: m.text }));
-      const { reply, followUps } = await sendChatMessage(text, profile, aqiData, undefined, historyTurns);
+      const { reply, followUps } = await sendChatMessage(
+        text,
+        profile,
+        aqiData,
+        undefined,
+        historyTurns
+      );
       if (reply && reply.trim()) {
         const defaultFollowUps = [
           profile.hasKids
@@ -88,7 +122,7 @@ export function ChatDrawer() {
           profile.hasAirPurifier
             ? `Optimal purifier fan schedule for bedrooms tonight?`
             : `Zero-cost ways to reduce indoor particulate dust?`,
-          `Exact hours to open windows in ${aqiData.city} today?`
+          `Exact hours to open windows in ${aqiData.city} today?`,
         ];
 
         addChatMessage({
@@ -108,8 +142,8 @@ export function ChatDrawer() {
         followUps: [
           `When will air quality improve in ${aqiData.city}?`,
           `Best indoor exercises to replace outdoor runs?`,
-          `How to check if my N95 mask has a proper airtight seal?`
-        ]
+          `How to check if my N95 mask has a proper airtight seal?`,
+        ],
       });
     } finally {
       setIsTyping(false);
@@ -215,12 +249,15 @@ export function ChatDrawer() {
                 <span className="text-ink-400 truncate max-w-[140px]">• {aqiData.stationName}</span>
               </span>
 
-              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-mono text-[10px] font-medium whitespace-nowrap ${getAQIBadgeClass(aqiNum)}`}>
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-mono text-[10px] font-medium whitespace-nowrap ${getAQIBadgeClass(aqiNum)}`}
+              >
                 AQI {aqiNum} • {getCPCBScaleCategory(aqiNum)}
               </span>
 
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-ink-850 border border-ink-100/[0.08] text-ink-300 font-mono text-[10px] whitespace-nowrap">
-                PM2.5: <strong className="text-ink-100">{aqiData.pm25 ?? '—'}</strong> µg/m³{aqiData.pm25Estimated ? ' (est.)' : ''}
+                PM2.5: <strong className="text-ink-100">{aqiData.pm25 ?? '—'}</strong> µg/m³
+                {aqiData.pm25Estimated ? ' (est.)' : ''}
               </span>
 
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-ink-850 border border-ink-100/[0.08] text-ink-300 text-[10px] whitespace-nowrap">
@@ -231,7 +268,9 @@ export function ChatDrawer() {
 
             {/* Bottom row: Active Household Profile Badges */}
             <div className="flex items-center flex-wrap gap-1 text-[10px] font-mono">
-              <span className="text-ink-400 uppercase tracking-wider text-[10px] mr-0.5">Profile:</span>
+              <span className="text-ink-400 uppercase tracking-wider text-[10px] mr-0.5">
+                Profile:
+              </span>
               {profile.hasKids && (
                 <span className="px-1.5 py-0.2 rounded bg-amber-400/10 text-amber-300 border border-amber-400/20 whitespace-nowrap">
                   Children (+25% lung factor)
@@ -270,8 +309,10 @@ export function ChatDrawer() {
                 <span>Live Atmospheric Intelligence Copilot</span>
               </div>
               <p className="text-xs text-ink-400 leading-relaxed">
-                Ask about air quality mitigation, home ventilation hours, child and senior safeguards, or route modifications for{' '}
-                <strong className="text-ink-200 font-medium">{aqiData?.city || 'your area'}</strong>.
+                Ask about air quality mitigation, home ventilation hours, child and senior
+                safeguards, or route modifications for{' '}
+                <strong className="text-ink-200 font-medium">{aqiData?.city || 'your area'}</strong>
+                .
               </p>
 
               {/* Instant Suggestions */}
@@ -280,7 +321,7 @@ export function ChatDrawer() {
                   Suggested inquiries:
                 </span>
                 <div className="grid grid-cols-1 gap-1.5">
-                  {SMART_PROMPT_CHIPS.map(chip => {
+                  {SMART_PROMPT_CHIPS.map((chip) => {
                     const Icon = chip.icon;
                     return (
                       <button
@@ -293,7 +334,9 @@ export function ChatDrawer() {
                           <Icon className="w-3.5 h-3.5 text-ink-400" />
                           <span>{chip.label}</span>
                         </span>
-                        <span className="text-ink-500 group-hover:text-ink-300 text-xs font-mono">→</span>
+                        <span className="text-ink-500 group-hover:text-ink-300 text-xs font-mono">
+                          →
+                        </span>
                       </button>
                     );
                   })}
@@ -303,7 +346,7 @@ export function ChatDrawer() {
           )}
 
           {/* Render Conversation Messages */}
-          {chatMessages.map(msg => {
+          {chatMessages.map((msg) => {
             const isUser = msg.role === 'user';
             return (
               <div
@@ -324,7 +367,10 @@ export function ChatDrawer() {
                         VayuCare Copilot
                       </span>
                       <span className="font-mono text-[10px] text-ink-500">
-                        {new Date(msg.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                        {new Date(msg.timestamp).toLocaleTimeString('en-IN', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
                       </span>
                     </div>
 
@@ -336,7 +382,11 @@ export function ChatDrawer() {
                         className="text-[10px] font-mono text-ink-400 hover:text-ink-200 px-2 py-0.5 rounded bg-ink-850 hover:bg-ink-800 border border-ink-100/[0.06] flex items-center gap-1 transition-colors"
                         title="Copy message"
                       >
-                        {copiedId === msg.id ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        {copiedId === msg.id ? (
+                          <Check className="w-3 h-3 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
                         {copiedId === msg.id ? 'Copied' : 'Copy'}
                       </button>
                       <button
@@ -354,7 +404,9 @@ export function ChatDrawer() {
                       <div className="pt-2.5 mt-1 border-t border-ink-100/[0.08] space-y-1.5">
                         <div className="flex items-center gap-1.5 text-[10px] font-mono text-accent">
                           <Sparkles className="w-3 h-3 text-accent" />
-                          <span className="uppercase tracking-wider font-semibold">Suggested Inquiries</span>
+                          <span className="uppercase tracking-wider font-semibold">
+                            Suggested Inquiries
+                          </span>
                           <span className="text-ink-500">• {aqiData?.city}</span>
                         </div>
                         <div className="flex flex-col gap-1.5">
@@ -379,7 +431,10 @@ export function ChatDrawer() {
                 )}
 
                 <span className="text-[10px] font-mono text-ink-500 px-1">
-                  {new Date(msg.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                  {new Date(msg.timestamp).toLocaleTimeString('en-IN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
                 </span>
               </div>
             );
@@ -389,9 +444,18 @@ export function ChatDrawer() {
           {isTyping && (
             <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-ink-900/90 border border-ink-100/[0.08] text-xs text-ink-300 w-fit shadow-subtle backdrop-blur-md">
               <div className="flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-accent animate-bounce" style={{ animationDelay: '0ms' }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-accent/80 animate-bounce" style={{ animationDelay: '150ms' }} />
-                <span className="w-1.5 h-1.5 rounded-full bg-accent/60 animate-bounce" style={{ animationDelay: '300ms' }} />
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-accent animate-bounce"
+                  style={{ animationDelay: '0ms' }}
+                />
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-accent/80 animate-bounce"
+                  style={{ animationDelay: '150ms' }}
+                />
+                <span
+                  className="w-1.5 h-1.5 rounded-full bg-accent/60 animate-bounce"
+                  style={{ animationDelay: '300ms' }}
+                />
               </div>
               <span className="text-[11px] text-ink-400 font-mono">
                 Synthesizing station telemetry & profile...
@@ -405,7 +469,7 @@ export function ChatDrawer() {
         {/* Quick Follow-up Chips */}
         {chatMessages.length > 0 && (
           <div className="px-4 py-2 border-t border-ink-100/[0.06] bg-ink-950 flex items-center gap-1.5 overflow-x-auto flex-shrink-0">
-            {SMART_PROMPT_CHIPS.map(chip => (
+            {SMART_PROMPT_CHIPS.map((chip) => (
               <button
                 key={chip.label}
                 onClick={() => sendMessage(chip.query)}
@@ -421,7 +485,7 @@ export function ChatDrawer() {
         {/* Bottom Input Console */}
         <div className="p-3 sm:p-4 border-t border-ink-100/[0.08] bg-ink-900/60 flex-shrink-0 space-y-2">
           <form
-            onSubmit={e => {
+            onSubmit={(e) => {
               e.preventDefault();
               sendMessage(input);
             }}
@@ -431,7 +495,7 @@ export function ChatDrawer() {
               ref={inputRef}
               type="text"
               value={input}
-              onChange={e => setInput(e.target.value)}
+              onChange={(e) => setInput(e.target.value)}
               placeholder="Ask about exposure, ventilation, or commute..."
               disabled={isTyping || !aqiData}
               className="flex-1 bg-ink-850 border border-ink-100/[0.08] rounded-xl px-3.5 py-2 text-base sm:text-xs text-ink-100 placeholder-ink-500 focus:outline-none focus:ring-1 focus:ring-accent transition-colors disabled:opacity-50"
@@ -458,10 +522,7 @@ export function ChatDrawer() {
       </aside>
 
       {/* Dedicated Community Advisory Modal */}
-      <AdvisoryModal
-        isOpen={isAdvisoryModalOpen}
-        onClose={() => setIsAdvisoryModalOpen(false)}
-      />
+      <AdvisoryModal isOpen={isAdvisoryModalOpen} onClose={() => setIsAdvisoryModalOpen(false)} />
     </>
   );
 }

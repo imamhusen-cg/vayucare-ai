@@ -24,15 +24,10 @@ export interface AQIData {
 }
 
 export type AQICategory =
-  | 'Good'
-  | 'Satisfactory'
-  | 'Moderate'
-  | 'Poor'
-  | 'Very Poor'
-  | 'Severe'
-  | string;
+  'Good' | 'Satisfactory' | 'Moderate' | 'Poor' | 'Very Poor' | 'Severe' | string;
 
-export type AlertLevel = 'good' | 'satisfactory' | 'moderate' | 'poor' | 'veryPoor' | 'severe' | string;
+export type AlertLevel =
+  'good' | 'satisfactory' | 'moderate' | 'poor' | 'veryPoor' | 'severe' | string;
 
 export interface UserProfile {
   city: string;

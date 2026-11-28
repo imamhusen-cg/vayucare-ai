@@ -1,24 +1,52 @@
 // @ts-check
-const {
-  getCPCBScaleCategory,
-  enforceParticulatePhysics,
-} = require('./cpcb');
+const { getCPCBScaleCategory, enforceParticulatePhysics } = require('./cpcb');
 
 const FOREIGN_SLUGS = [
-  'japan/', 'malaysia/', 'thailand/', 'china/', 'usa/', 'uk/', 'vietnam/',
-  'indonesia/', 'philippines/', 'taiwan/', 'korea/', 'australia/', 'canada/',
-  'singapore/', 'nepal/', 'pakistan/', 'bangladesh/', 'sri-lanka/',
+  'japan/',
+  'malaysia/',
+  'thailand/',
+  'china/',
+  'usa/',
+  'uk/',
+  'vietnam/',
+  'indonesia/',
+  'philippines/',
+  'taiwan/',
+  'korea/',
+  'australia/',
+  'canada/',
+  'singapore/',
+  'nepal/',
+  'pakistan/',
+  'bangladesh/',
+  'sri-lanka/',
 ];
 
 const FOREIGN_NAMES = [
-  'japan', 'malaysia', 'thailand', 'kanagawa', 'kelantan', 'prefecture',
-  'hiratsuka', 'china', 'taiwan', 'bangkok', 'tokyo', 'kuala lumpur',
-  'vietnam', 'jakarta', 'manila', 'singapore',
+  'japan',
+  'malaysia',
+  'thailand',
+  'kanagawa',
+  'kelantan',
+  'prefecture',
+  'hiratsuka',
+  'china',
+  'taiwan',
+  'bangkok',
+  'tokyo',
+  'kuala lumpur',
+  'vietnam',
+  'jakarta',
+  'manila',
+  'singapore',
 ];
 
 function sanitizeQuery(str) {
   if (!str || typeof str !== 'string') return '';
-  return str.replace(/[^a-zA-Z0-9\s,\-_]/g, '').trim().slice(0, 80);
+  return str
+    .replace(/[^a-zA-Z0-9\s,\-_]/g, '')
+    .trim()
+    .slice(0, 80);
 }
 
 function isValidToken(token) {

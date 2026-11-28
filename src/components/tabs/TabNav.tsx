@@ -2,17 +2,30 @@ import { Calendar, Home, Leaf } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 const TABS = [
-  { id: 'routine' as const, label: 'Daily routine & commute', icon: Calendar, shortLabel: 'Routine' },
+  {
+    id: 'routine' as const,
+    label: 'Daily routine & commute',
+    icon: Calendar,
+    shortLabel: 'Routine',
+  },
   { id: 'indoor' as const, label: 'Indoor air management', icon: Home, shortLabel: 'Indoor AQ' },
-  { id: 'sustainable' as const, label: 'Sustainable alternatives', icon: Leaf, shortLabel: 'Sustainable' },
+  {
+    id: 'sustainable' as const,
+    label: 'Sustainable alternatives',
+    icon: Leaf,
+    shortLabel: 'Sustainable',
+  },
 ];
 
 export function TabNav() {
   const { activeTab, setActiveTab } = useApp();
 
   return (
-    <div className="flex gap-1 sm:gap-1.5 bg-ink-900 border border-ink-100/[0.08] rounded-xl p-1 overflow-x-auto no-scrollbar touch-pan-x" role="tablist">
-      {TABS.map(tab => {
+    <div
+      className="flex gap-1 sm:gap-1.5 bg-ink-900 border border-ink-100/[0.08] rounded-xl p-1 overflow-x-auto no-scrollbar touch-pan-x"
+      role="tablist"
+    >
+      {TABS.map((tab) => {
         const Icon = tab.icon;
         const isActive = activeTab === tab.id;
         return (

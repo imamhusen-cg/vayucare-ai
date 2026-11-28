@@ -73,7 +73,9 @@ export function ActionImpactCard({ profile, aqiData, isLoading = false }: Action
           <span>How is this calculated?</span>
         </summary>
         <p className="mt-1.5 pl-4 text-ink-400 leading-relaxed">
-          Ranks un-adopted interventions by re-running our deterministic 24-hour inhalation model (~15 m³/day air volume, 82% indoor HEPA factor, conservative ~45% N95 fit assumption). Savings are model estimates to prioritize actions, not clinical measurements.
+          Ranks un-adopted interventions by re-running our deterministic 24-hour inhalation model
+          (~15 m³/day air volume, 82% indoor HEPA factor, conservative ~45% N95 fit assumption).
+          Savings are model estimates to prioritize actions, not clinical measurements.
         </p>
       </details>
     </section>

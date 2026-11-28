@@ -1,7 +1,16 @@
 import { useMemo } from 'react';
 import {
-  Users, Car, Baby, HeartHandshake, Activity, Wind,
-  Check, Bike, Bus, Train, Home
+  Users,
+  Car,
+  Baby,
+  HeartHandshake,
+  Activity,
+  Wind,
+  Check,
+  Bike,
+  Bus,
+  Train,
+  Home,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { isMetroCity } from '../utils/aqi';
@@ -14,9 +23,24 @@ import type { LucideIcon } from 'lucide-react';
 
 const HOUSEHOLD_RISK_ITEMS = [
   { key: 'hasKids' as const, label: 'Children', desc: 'Higher lung intake (+25%)', icon: Baby },
-  { key: 'hasSenior' as const, label: 'Seniors', desc: 'Cardiovascular risk (+15%)', icon: HeartHandshake },
-  { key: 'hasRespiratoryIssues' as const, label: 'Asthma / COPD', desc: 'Airway sensitivity (+30%)', icon: Activity },
-  { key: 'hasAirPurifier' as const, label: 'Air purifier', desc: 'HEPA filtration (-82%)', icon: Wind },
+  {
+    key: 'hasSenior' as const,
+    label: 'Seniors',
+    desc: 'Cardiovascular risk (+15%)',
+    icon: HeartHandshake,
+  },
+  {
+    key: 'hasRespiratoryIssues' as const,
+    label: 'Asthma / COPD',
+    desc: 'Airway sensitivity (+30%)',
+    icon: Activity,
+  },
+  {
+    key: 'hasAirPurifier' as const,
+    label: 'Air purifier',
+    desc: 'HEPA filtration (-82%)',
+    icon: Wind,
+  },
 ];
 
 export function ProfileBar() {
@@ -26,13 +50,26 @@ export function ProfileBar() {
   const exposure = useMemo(() => calculateExposureMetrics(profile, aqiData), [profile, aqiData]);
   const activeNormalizedCommute = normalizeCommuteMode(profile.commuteMode);
 
-  const commuteOptions: { mode: CommuteMode; label: string; icon: LucideIcon; shortDesc: string }[] = useMemo(() => [
-    { mode: 'Cycle', label: 'Cycle', icon: Bike, shortDesc: 'High exertion' },
-    { mode: 'Auto/Open Transit', label: 'Auto / Open', icon: Bus, shortDesc: 'Roadside air' },
-    { mode: 'Car with AC', label: 'Car with AC', icon: Car, shortDesc: 'Cabin filter' },
-    { mode: 'Metro', label: hasMetro ? 'Metro' : 'AC City Bus', icon: hasMetro ? Train : Bus, shortDesc: hasMetro ? 'Sealed rail' : 'Enclosed bus' },
-    { mode: 'Work From Home', label: 'WFH', icon: Home, shortDesc: 'Zero transit' },
-  ], [hasMetro]);
+  const commuteOptions: {
+    mode: CommuteMode;
+    label: string;
+    icon: LucideIcon;
+    shortDesc: string;
+  }[] = useMemo(
+    () => [
+      { mode: 'Cycle', label: 'Cycle', icon: Bike, shortDesc: 'High exertion' },
+      { mode: 'Auto/Open Transit', label: 'Auto / Open', icon: Bus, shortDesc: 'Roadside air' },
+      { mode: 'Car with AC', label: 'Car with AC', icon: Car, shortDesc: 'Cabin filter' },
+      {
+        mode: 'Metro',
+        label: hasMetro ? 'Metro' : 'AC City Bus',
+        icon: hasMetro ? Train : Bus,
+        shortDesc: hasMetro ? 'Sealed rail' : 'Enclosed bus',
+      },
+      { mode: 'Work From Home', label: 'WFH', icon: Home, shortDesc: 'Zero transit' },
+    ],
+    [hasMetro]
+  );
 
   const update = <K extends keyof UserProfile>(key: K, value: UserProfile[K]) => {
     setProfile({ ...profile, [key]: value });
@@ -54,7 +91,7 @@ export function ProfileBar() {
       {/* Primary Indian City & Locality Search Bar */}
       <StationSearch
         activeCity={profile.city}
-        onSelectCity={city => update('city', city)}
+        onSelectCity={(city) => update('city', city)}
         onSelectStation={selectStation}
       />
 
@@ -70,8 +107,9 @@ export function ProfileBar() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-          {commuteOptions.map(opt => {
-            const isSelected = activeNormalizedCommute === opt.mode || profile.commuteMode === opt.mode;
+          {commuteOptions.map((opt) => {
+            const isSelected =
+              activeNormalizedCommute === opt.mode || profile.commuteMode === opt.mode;
             const Icon = opt.icon;
             const isFullWidthMobile = opt.mode === 'Work From Home';
             return (
@@ -90,8 +128,12 @@ export function ProfileBar() {
               >
                 <div className="flex items-center justify-between gap-1 mb-1">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${isSelected ? 'text-accent' : 'text-ink-500'}`} />
-                    <span className={`text-xs font-medium truncate ${isSelected ? 'text-accent' : 'text-ink-200'}`}>
+                    <Icon
+                      className={`w-3.5 h-3.5 flex-shrink-0 ${isSelected ? 'text-accent' : 'text-ink-500'}`}
+                    />
+                    <span
+                      className={`text-xs font-medium truncate ${isSelected ? 'text-accent' : 'text-ink-200'}`}
+                    >
                       {opt.label}
                     </span>
                   </div>
@@ -119,7 +161,7 @@ export function ProfileBar() {
           </span>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
-          {HOUSEHOLD_RISK_ITEMS.map(item => {
+          {HOUSEHOLD_RISK_ITEMS.map((item) => {
             const isActive = profile[item.key];
             const Icon = item.icon;
             return (
@@ -136,8 +178,12 @@ export function ProfileBar() {
               >
                 <div className="flex items-center justify-between gap-1 mb-1.5">
                   <div className="flex items-center gap-1.5 min-w-0">
-                    <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? 'text-accent' : 'text-ink-500'}`} />
-                    <span className={`text-xs font-medium truncate ${isActive ? 'text-accent' : 'text-ink-300'}`}>
+                    <Icon
+                      className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? 'text-accent' : 'text-ink-500'}`}
+                    />
+                    <span
+                      className={`text-xs font-medium truncate ${isActive ? 'text-accent' : 'text-ink-300'}`}
+                    >
                       {item.label}
                     </span>
                   </div>
@@ -171,15 +217,13 @@ export function ProfileBar() {
       />
 
       {/* Signature Decision Engine: Top 3 Counterfactual Dose-Saving Actions */}
-      <ActionImpactCard
-        profile={profile}
-        aqiData={aqiData}
-        isLoading={isLoadingAQI && !aqiData}
-      />
+      <ActionImpactCard profile={profile} aqiData={aqiData} isLoading={isLoadingAQI && !aqiData} />
 
       {/* Privacy & Data Consent Disclosure */}
       <p className="text-[11px] text-ink-400 leading-relaxed pt-1 border-t border-ink-100/[0.06]">
-        Privacy note: Household flags are stored only in your browser&apos;s <span className="font-mono text-ink-300">localStorage</span> and sent strictly alongside city telemetry to Google Gemini when generating advice.
+        Privacy note: Household flags are stored only in your browser&apos;s{' '}
+        <span className="font-mono text-ink-300">localStorage</span> and sent strictly alongside
+        city telemetry to Google Gemini when generating advice.
       </p>
     </div>
   );

@@ -10,10 +10,13 @@ interface AdvisoryTemplate {
   bullets: string[];
 }
 
-const TEMPLATES: Record<AdvisoryLanguage, {
-  signOff: string;
-  audiences: Record<AdvisoryAudience, AdvisoryTemplate>;
-}> = {
+const TEMPLATES: Record<
+  AdvisoryLanguage,
+  {
+    signOff: string;
+    audiences: Record<AdvisoryAudience, AdvisoryTemplate>;
+  }
+> = {
   hi: {
     signOff: '— *वायुकेयर वायुमंडलीय सतर्कता प्रभाग*',
     audiences: {
@@ -95,7 +98,7 @@ export function buildFallbackAdvisory(
   const station = aqiData.stationName || `${aqiData.city} Sensor`;
   const bundle = TEMPLATES[language];
   const tpl = bundle.audiences[audience];
-  const bullets = tpl.bullets.map(b => `• ${b}`).join('\n');
+  const bullets = tpl.bullets.map((b) => `• ${b}`).join('\n');
 
   if (language === 'hi') {
     return (

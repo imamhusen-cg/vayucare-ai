@@ -1,6 +1,6 @@
 // @ts-check
-/** @type {any} */
-const axios = require('axios');
+/** @type {import('axios').AxiosStatic} */
+const axios = /** @type {never} */ (require('axios'));
 
 const GEMINI_MODELS = [
   process.env.GEMINI_MODEL,
@@ -17,9 +17,9 @@ const GEMINI_MODELS = [
  */
 function isLikelyValidKey(key) {
   if (!key || typeof key !== 'string') return false;
-  const trimmed = key.trim();
+  const trimmed = key.trim().slice(0, 128);
   if (trimmed.length < 20) return false;
-  if (/your.*key|actualkey|placeholder|dummy|sample/i.test(trimmed)) return false;
+  if (/your.{0,24}key|actualkey|placeholder|dummy|sample/i.test(trimmed)) return false;
   return true;
 }
 
@@ -27,10 +27,10 @@ function isLikelyValidKey(key) {
  * Calls Google Gemini API sequentially across configured model fallbacks,
  * enforcing a single capped total latency deadline across all attempts.
  * @param {string} apiKey
- * @param {any[]} contents
- * @param {Record<string, any>} [generationConfig]
+ * @param {unknown[]} contents
+ * @param {Record<string, unknown>} [generationConfig]
  * @param {number} [maxTotalMs]
- * @returns {Promise<{ response: any, model: string }>}
+ * @returns {Promise<{ response: { data: { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> } }, model: string }>}
  */
 async function callGemini(apiKey, contents, generationConfig = {}, maxTotalMs = 18000) {
   let lastErr;
@@ -66,7 +66,9 @@ async function callGemini(apiKey, contents, generationConfig = {}, maxTotalMs = 
         lastErr = err;
         const status = err.response?.status;
         const errMsg = err.response?.data?.error?.message || err.message;
-        console.warn(`Gemini model ${model} (jsonMime=${withJsonMime}) failed (${status}): ${errMsg}`);
+        console.warn(
+          `Gemini model ${model} (jsonMime=${withJsonMime}) failed (${status}): ${errMsg}`
+        );
 
         if (errMsg && /API_KEY_INVALID|API key not valid|key.*invalid/i.test(errMsg)) {
           throw new Error('Invalid Gemini API key', { cause: err });
@@ -89,7 +91,10 @@ async function callGemini(apiKey, contents, generationConfig = {}, maxTotalMs = 
  */
 function cleanAndParseJSON(rawText) {
   if (!rawText || typeof rawText !== 'string') throw new Error('Empty text');
-  let cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*$/gi, '').trim();
+  let cleaned = rawText
+    .replace(/```json\s*/gi, '')
+    .replace(/```\s*$/gi, '')
+    .trim();
   const firstBrace = cleaned.indexOf('{');
   const lastBrace = cleaned.lastIndexOf('}');
   if (firstBrace !== -1 && lastBrace !== -1) {

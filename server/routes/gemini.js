@@ -1,14 +1,10 @@
 // @ts-check
 const express = require('express');
-/** @type {any} */
-const rateLimit = require('express-rate-limit');
+/** @type {import('express-rate-limit').rateLimit} */
+const rateLimit = /** @type {unknown} */ (require('express-rate-limit'));
 const { BoundedTTLCache } = require('../utils/cpcb');
 const { getDynamicAdvisory } = require('../utils/advisories');
-const {
-  isLikelyValidKey,
-  callGemini,
-  cleanAndParseJSON,
-} = require('../utils/geminiClient');
+const { isLikelyValidKey, callGemini, cleanAndParseJSON } = require('../utils/geminiClient');
 const {
   sanitizeString,
   sanitizeProfile,
@@ -48,7 +44,9 @@ router.post('/guidance', async (req, res) => {
   const aqiData = sanitizeAQIData(req.body?.aqiData);
 
   if (!isLikelyValidKey(apiKey)) {
-    return res.json(getDynamicGuidance(profile, aqiData, 'Local Telemetry Rules • Grounded in CPCB Data'));
+    return res.json(
+      getDynamicGuidance(profile, aqiData, 'Local Telemetry Rules • Grounded in CPCB Data')
+    );
   }
 
   const cacheKey = `guidance:${JSON.stringify({ profile, city: aqiData.city, aqi: aqiData.aqi, pm25: aqiData.pm25 })}`;
@@ -140,7 +138,10 @@ router.post('/advisory', async (req, res) => {
   const apiKey = process.env.GEMINI_API_KEY;
   const profile = sanitizeProfile(req.body?.profile);
   const aqiData = sanitizeAQIData(req.body?.aqiData);
-  const rawAudience = sanitizeString(req.body?.audience || req.body?.profile?.targetAudience || 'rwa', 20);
+  const rawAudience = sanitizeString(
+    req.body?.audience || req.body?.profile?.targetAudience || 'rwa',
+    20
+  );
   const audience = ['rwa', 'family', 'school'].includes(rawAudience) ? rawAudience : 'rwa';
   const language = req.body?.language === 'hi' ? 'hi' : 'en';
 

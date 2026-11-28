@@ -5,9 +5,19 @@
  */
 
 const METRO_CITIES = [
-  'delhi', 'new delhi', 'noida', 'gurugram', 'gurgaon', 'faridabad', 'ghaziabad', 'greater noida',
-  'mumbai', 'navi mumbai', 'thane',
-  'bengaluru', 'bangalore',
+  'delhi',
+  'new delhi',
+  'noida',
+  'gurugram',
+  'gurgaon',
+  'faridabad',
+  'ghaziabad',
+  'greater noida',
+  'mumbai',
+  'navi mumbai',
+  'thane',
+  'bengaluru',
+  'bangalore',
   'kolkata',
   'hyderabad',
   'chennai',
@@ -17,7 +27,7 @@ const METRO_CITIES = [
   'kochi',
   'ahmedabad',
   'nagpur',
-  'kanpur'
+  'kanpur',
 ];
 
 function getCPCBScaleCategory(aqi) {
@@ -70,7 +80,7 @@ function isMetroCity(cityName) {
   if (!cityName || typeof cityName !== 'string') return false;
   const name = cityName.toLowerCase().trim();
   if (!name) return false;
-  return METRO_CITIES.some(m => name.includes(m) || m.includes(name));
+  return METRO_CITIES.some((m) => name.includes(m) || m.includes(name));
 }
 
 /**

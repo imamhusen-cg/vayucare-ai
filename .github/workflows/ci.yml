@@ -31,6 +31,9 @@ jobs:
       - name: Run ESLint Static Analysis
         run: npm run lint
 
+      - name: Verify Prettier Code Formatting
+        run: npm run format:check
+
       - name: Verify Strict TypeScript Type Checking (Client & Server)
         run: npm run typecheck
 

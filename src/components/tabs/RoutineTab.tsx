@@ -1,12 +1,25 @@
-import { 
-  Sun, Sunset, Moon, Car, Package, AlertTriangle, 
-  CheckCircle, Shield, Baby, HeartHandshake, Activity
+import {
+  Sun,
+  Sunset,
+  Moon,
+  Car,
+  Package,
+  AlertTriangle,
+  CheckCircle,
+  Shield,
+  Baby,
+  HeartHandshake,
+  Activity,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { GuidanceSkeleton } from './GuidanceSkeleton';
 import type { TimeWindow } from '../../types';
 
-function getDiurnalBadge(period: 'morning' | 'afternoon' | 'evening', _window: TimeWindow, aqi: number) {
+function getDiurnalBadge(
+  period: 'morning' | 'afternoon' | 'evening',
+  _window: TimeWindow,
+  aqi: number
+) {
   if (period === 'afternoon') {
     // In Indian urban meteorology, solar heating expands the boundary layer (12 PM – 4 PM),
     // dispersing surface particulate. This is the optimal window for outdoor movement and errands.
@@ -14,19 +27,19 @@ function getDiurnalBadge(period: 'morning' | 'afternoon' | 'evening', _window: T
       return {
         text: 'Best Errand Window',
         className: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/25',
-        icon: CheckCircle
+        icon: CheckCircle,
       };
     } else if (aqi <= 250) {
       return {
         text: 'Best Errand Window',
         className: 'text-sky-300 bg-sky-400/10 border-sky-400/25',
-        icon: Sun
+        icon: Sun,
       };
     } else {
       return {
         text: 'Safest Movement Hours',
         className: 'text-amber-300 bg-amber-400/10 border-amber-400/25',
-        icon: Sun
+        icon: Sun,
       };
     }
   }
@@ -36,19 +49,19 @@ function getDiurnalBadge(period: 'morning' | 'afternoon' | 'evening', _window: T
       return {
         text: 'Thermal Inversion Peak',
         className: 'text-rose-300 bg-rose-400/10 border-rose-400/25',
-        icon: AlertTriangle
+        icon: AlertTriangle,
       };
     } else if (aqi > 100) {
       return {
         text: 'Morning Smog Trapping',
         className: 'text-amber-300 bg-amber-400/10 border-amber-400/25',
-        icon: AlertTriangle
+        icon: AlertTriangle,
       };
     } else {
       return {
         text: 'Light Morning Exertion',
         className: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/25',
-        icon: CheckCircle
+        icon: CheckCircle,
       };
     }
   }
@@ -58,29 +71,29 @@ function getDiurnalBadge(period: 'morning' | 'afternoon' | 'evening', _window: T
     return {
       text: 'Rush Hour Smog Surge',
       className: 'text-rose-300 bg-rose-400/10 border-rose-400/25',
-      icon: AlertTriangle
+      icon: AlertTriangle,
     };
   } else if (aqi > 100) {
     return {
       text: 'Evening Traffic Surge',
       className: 'text-amber-300 bg-amber-400/10 border-amber-400/25',
-      icon: AlertTriangle
+      icon: AlertTriangle,
     };
   } else {
     return {
       text: 'Evening Caution',
       className: 'text-emerald-300 bg-emerald-400/10 border-emerald-400/25',
-      icon: CheckCircle
+      icon: CheckCircle,
     };
   }
 }
 
-function TimeWindowCard({ 
-  window, 
-  label, 
-  icon: Icon, 
-  period, 
-  aqi 
+function TimeWindowCard({
+  window,
+  label,
+  icon: Icon,
+  period,
+  aqi,
 }: {
   window: TimeWindow;
   label: string;
@@ -111,7 +124,9 @@ function TimeWindowCard({
               N95 recommended
             </span>
           )}
-          <span className={`px-2 py-0.5 rounded-md border flex items-center gap-1.5 ${badge.className}`}>
+          <span
+            className={`px-2 py-0.5 rounded-md border flex items-center gap-1.5 ${badge.className}`}
+          >
             <BadgeIcon className="w-3 h-3 flex-shrink-0" />
             <span>{badge.text}</span>
           </span>
@@ -132,7 +147,10 @@ function TimeWindowCard({
   );
 }
 
-function getGuidanceBadgeInfo(source: string | null | undefined): { label: string; isGemini: boolean } {
+function getGuidanceBadgeInfo(source: string | null | undefined): {
+  label: string;
+  isGemini: boolean;
+} {
   if (!source) {
     return { label: 'Local Telemetry Rules • Grounded in CPCB Data', isGemini: false };
   }
@@ -155,7 +173,13 @@ export function RoutineTab() {
   const { guidanceData, isLoadingGuidance, guidanceError, guidanceSource, aqiData } = useApp();
 
   if (isLoadingGuidance) {
-    return <GuidanceSkeleton message="Synthesizing Diurnal Routine via Gemini..." cardCount={3} variant="routine" />;
+    return (
+      <GuidanceSkeleton
+        message="Synthesizing Diurnal Routine via Gemini..."
+        cardCount={3}
+        variant="routine"
+      />
+    );
   }
 
   if (guidanceError) {
@@ -170,7 +194,13 @@ export function RoutineTab() {
   }
 
   if (!guidanceData) {
-    return <GuidanceSkeleton message="Synthesizing Diurnal Routine via Gemini..." cardCount={3} variant="routine" />;
+    return (
+      <GuidanceSkeleton
+        message="Synthesizing Diurnal Routine via Gemini..."
+        cardCount={3}
+        variant="routine"
+      />
+    );
   }
 
   const r = guidanceData.routinePlanner;
@@ -181,29 +211,51 @@ export function RoutineTab() {
     <div className="space-y-4">
       {/* Telemetry Grounding Header */}
       <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500 bg-ink-900/60 border border-ink-100/[0.06] px-3 py-1.5 rounded-lg">
-        <span className={`w-1.5 h-1.5 rounded-full ${badge.isGemini ? 'bg-accent' : 'bg-emerald-400'}`} />
-        <span>Guidance engine: <strong className="text-ink-200 font-medium">{badge.label}</strong></span>
+        <span
+          className={`w-1.5 h-1.5 rounded-full ${badge.isGemini ? 'bg-accent' : 'bg-emerald-400'}`}
+        />
+        <span>
+          Guidance engine: <strong className="text-ink-200 font-medium">{badge.label}</strong>
+        </span>
         {badge.isGemini && (
           <span className="hidden sm:inline text-ink-500">• Grounded in active CPCB telemetry</span>
         )}
       </div>
 
       {/* Summary Alert */}
-      <div className={`p-4 rounded-xl border ${
-        guidanceData.summary.alertLevel === 'good' ? 'bg-emerald-500/[0.04] border-emerald-500/20 text-emerald-300' :
-        guidanceData.summary.alertLevel === 'satisfactory' ? 'bg-lime-500/[0.04] border-lime-500/20 text-lime-300' :
-        guidanceData.summary.alertLevel === 'moderate' ? 'bg-amber-500/[0.04] border-amber-500/20 text-amber-300' :
-        guidanceData.summary.alertLevel === 'poor' ? 'bg-orange-500/[0.04] border-orange-500/20 text-orange-300' :
-        'bg-rose-500/[0.04] border-rose-500/20 text-rose-300'
-      }`}>
+      <div
+        className={`p-4 rounded-xl border ${
+          guidanceData.summary.alertLevel === 'good'
+            ? 'bg-emerald-500/[0.04] border-emerald-500/20 text-emerald-300'
+            : guidanceData.summary.alertLevel === 'satisfactory'
+              ? 'bg-lime-500/[0.04] border-lime-500/20 text-lime-300'
+              : guidanceData.summary.alertLevel === 'moderate'
+                ? 'bg-amber-500/[0.04] border-amber-500/20 text-amber-300'
+                : guidanceData.summary.alertLevel === 'poor'
+                  ? 'bg-orange-500/[0.04] border-orange-500/20 text-orange-300'
+                  : 'bg-rose-500/[0.04] border-rose-500/20 text-rose-300'
+        }`}
+      >
         <p className="text-sm font-medium text-ink-100">{guidanceData.summary.headline}</p>
         <p className="text-xs text-ink-400 mt-1">{guidanceData.summary.mainRisk}</p>
       </div>
 
       {/* Dynamic Diurnal Time Windows */}
       <TimeWindowCard window={r.morning} label="Morning" icon={Sun} period="morning" aqi={aqiNum} />
-      <TimeWindowCard window={r.afternoon} label="Afternoon" icon={Sunset} period="afternoon" aqi={aqiNum} />
-      <TimeWindowCard window={r.evening} label="Evening" icon={Moon} period="evening" aqi={aqiNum} />
+      <TimeWindowCard
+        window={r.afternoon}
+        label="Afternoon"
+        icon={Sunset}
+        period="afternoon"
+        aqi={aqiNum}
+      />
+      <TimeWindowCard
+        window={r.evening}
+        label="Evening"
+        icon={Moon}
+        period="evening"
+        aqi={aqiNum}
+      />
 
       {/* Commute & Errand Cards */}
       <div className="grid sm:grid-cols-2 gap-3">
@@ -234,19 +286,28 @@ export function RoutineTab() {
             {guidanceData.vulnerableGroupAlerts.children && (
               <div className="flex items-start gap-2">
                 <Baby className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
-                <p><strong className="text-ink-200 font-medium">Children:</strong> {guidanceData.vulnerableGroupAlerts.children}</p>
+                <p>
+                  <strong className="text-ink-200 font-medium">Children:</strong>{' '}
+                  {guidanceData.vulnerableGroupAlerts.children}
+                </p>
               </div>
             )}
             {guidanceData.vulnerableGroupAlerts.seniors && (
               <div className="flex items-start gap-2">
                 <HeartHandshake className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
-                <p><strong className="text-ink-200 font-medium">Seniors:</strong> {guidanceData.vulnerableGroupAlerts.seniors}</p>
+                <p>
+                  <strong className="text-ink-200 font-medium">Seniors:</strong>{' '}
+                  {guidanceData.vulnerableGroupAlerts.seniors}
+                </p>
               </div>
             )}
             {guidanceData.vulnerableGroupAlerts.respiratory && (
               <div className="flex items-start gap-2">
                 <Activity className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
-                <p><strong className="text-ink-200 font-medium">Respiratory:</strong> {guidanceData.vulnerableGroupAlerts.respiratory}</p>
+                <p>
+                  <strong className="text-ink-200 font-medium">Respiratory:</strong>{' '}
+                  {guidanceData.vulnerableGroupAlerts.respiratory}
+                </p>
               </div>
             )}
           </div>

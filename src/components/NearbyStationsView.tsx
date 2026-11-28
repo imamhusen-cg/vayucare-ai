@@ -1,7 +1,12 @@
 import { useState, useMemo } from 'react';
 import {
-  Radio, MapPin, ArrowUpRight, ArrowDownRight, Compass,
-  ExternalLink, Info
+  Radio,
+  MapPin,
+  ArrowUpRight,
+  ArrowDownRight,
+  Compass,
+  ExternalLink,
+  Info,
 } from 'lucide-react';
 import { getAQIColor, getAQIBadgeClass, getCPCBScaleCategory } from '../utils/aqi';
 import { getCityPockets } from '../utils/stationRadar';
@@ -17,7 +22,7 @@ export function NearbyStationsView({
   city,
   activeStationName,
   activeAQI,
-  onSelectStation
+  onSelectStation,
 }: NearbyStationsViewProps) {
   const [selectedStationId, setSelectedStationId] = useState<string | null>(null);
 
@@ -55,7 +60,9 @@ export function NearbyStationsView({
             </span>
             <span className="text-[11px] text-ink-400 font-mono">AQI</span>
           </div>
-          <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded border ${getAQIBadgeClass(activeAQI)}`}>
+          <span
+            className={`text-[10px] font-mono px-1.5 py-0.2 rounded border ${getAQIBadgeClass(activeAQI)}`}
+          >
             {activeCategory}
           </span>
         </div>
@@ -82,10 +89,18 @@ export function NearbyStationsView({
           <div className="absolute inset-y-0 left-1/2 w-px bg-ink-100/[0.06]" />
 
           {/* Compass labels */}
-          <span className="absolute top-1 left-1/2 -translate-x-1/2 text-[9px] font-mono text-ink-400">N</span>
-          <span className="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] font-mono text-ink-400">S</span>
-          <span className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-ink-400">W</span>
-          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-ink-400">E</span>
+          <span className="absolute top-1 left-1/2 -translate-x-1/2 text-[9px] font-mono text-ink-400">
+            N
+          </span>
+          <span className="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] font-mono text-ink-400">
+            S
+          </span>
+          <span className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-ink-400">
+            W
+          </span>
+          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-ink-400">
+            E
+          </span>
 
           {/* Central Active Station Beacon */}
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center pointer-events-none">
@@ -99,7 +114,7 @@ export function NearbyStationsView({
           </div>
 
           {/* Plotted Nearby Station Nodes */}
-          {stations.map(st => {
+          {stations.map((st) => {
             const isSelected = selectedStationId === st.id;
             const deltaPositive = st.aqiDelta > 0;
 
@@ -112,19 +127,23 @@ export function NearbyStationsView({
                 style={{ left: `${st.radarX}%`, top: `${st.radarY}%` }}
                 title={`${st.name}: ${st.aqi} AQI (${deltaPositive ? `+${st.aqiDelta}` : st.aqiDelta} delta)`}
               >
-                <div className={`relative flex items-center justify-center transition-transform group-hover:scale-125 ${isSelected ? 'scale-125' : ''}`}>
+                <div
+                  className={`relative flex items-center justify-center transition-transform group-hover:scale-125 ${isSelected ? 'scale-125' : ''}`}
+                >
                   <span
                     className="w-2.5 h-2.5 rounded-full border-2 border-[#04070e] shadow-sm"
                     style={{
-                      backgroundColor: deltaPositive ? '#f97316' : '#10b981'
+                      backgroundColor: deltaPositive ? '#f97316' : '#10b981',
                     }}
                   />
                 </div>
-                <div className={`text-[8px] font-mono px-1 py-0.2 rounded shadow-subtle mt-0.5 whitespace-nowrap transition-all ${
-                  isSelected 
-                    ? 'bg-ink-100 text-ink-950 font-bold scale-105' 
-                    : 'bg-ink-950/85 text-ink-300 border border-ink-100/[0.1] group-hover:text-ink-100'
-                }`}>
+                <div
+                  className={`text-[8px] font-mono px-1 py-0.2 rounded shadow-subtle mt-0.5 whitespace-nowrap transition-all ${
+                    isSelected
+                      ? 'bg-ink-100 text-ink-950 font-bold scale-105'
+                      : 'bg-ink-950/85 text-ink-300 border border-ink-100/[0.1] group-hover:text-ink-100'
+                  }`}
+                >
                   {st.name.split(' ')[0]} ({st.aqi})
                 </div>
               </button>
@@ -141,7 +160,7 @@ export function NearbyStationsView({
         </div>
 
         <div className="grid grid-cols-1 gap-2">
-          {stations.map(st => {
+          {stations.map((st) => {
             const deltaPositive = st.aqiDelta > 0;
             const isSelected = selectedStationId === st.id;
 
@@ -168,15 +187,14 @@ export function NearbyStationsView({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <MapPin className="w-3.5 h-3.5 text-ink-400 flex-shrink-0" />
-                      <h4 className="text-xs font-semibold text-ink-100 truncate">
-                        {st.name}
-                      </h4>
+                      <h4 className="text-xs font-semibold text-ink-100 truncate">{st.name}</h4>
                       <span className="text-[10px] font-mono text-ink-500">
                         • {st.distanceKm} km {st.direction}
                       </span>
                     </div>
                     <p className="text-[10px] text-ink-400 mt-0.5 truncate">
-                      {st.areaType} <span className="text-ink-500 font-mono">({st.dominantPol})</span>
+                      {st.areaType}{' '}
+                      <span className="text-ink-500 font-mono">({st.dominantPol})</span>
                     </p>
                   </div>
 
@@ -189,18 +207,26 @@ export function NearbyStationsView({
                         </span>
                         <span className="text-[10px] text-ink-500 font-mono">AQI</span>
                       </div>
-                      <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded border ${getAQIBadgeClass(st.aqi)}`}>
+                      <span
+                        className={`text-[9px] font-mono px-1.5 py-0.2 rounded border ${getAQIBadgeClass(st.aqi)}`}
+                      >
                         {st.category}
                       </span>
                     </div>
 
                     {/* Live Delta Pill */}
-                    <div className={`px-2 py-1 rounded-md text-[10px] font-mono font-semibold flex items-center gap-0.5 border ${
-                      deltaPositive
-                        ? 'text-rose-300 bg-rose-400/10 border-rose-400/25'
-                        : 'text-emerald-300 bg-emerald-400/10 border-emerald-400/25'
-                    }`}>
-                      {deltaPositive ? <ArrowUpRight className="w-3 h-3 text-rose-400" /> : <ArrowDownRight className="w-3 h-3 text-emerald-400" />}
+                    <div
+                      className={`px-2 py-1 rounded-md text-[10px] font-mono font-semibold flex items-center gap-0.5 border ${
+                        deltaPositive
+                          ? 'text-rose-300 bg-rose-400/10 border-rose-400/25'
+                          : 'text-emerald-300 bg-emerald-400/10 border-emerald-400/25'
+                      }`}
+                    >
+                      {deltaPositive ? (
+                        <ArrowUpRight className="w-3 h-3 text-rose-400" />
+                      ) : (
+                        <ArrowDownRight className="w-3 h-3 text-emerald-400" />
+                      )}
                       <span>{deltaPositive ? `+${st.aqiDelta}` : st.aqiDelta}</span>
                     </div>
                   </div>
@@ -233,7 +259,10 @@ export function NearbyStationsView({
 
       <div className="flex items-center gap-1.5 text-[10px] text-ink-500 pt-1">
         <Info className="w-3.5 h-3.5 text-ink-500 flex-shrink-0" />
-        <span>Nearby pockets reflect local micro-climate variations: coastal sea-breezes, traffic corridors, and industrial plumes.</span>
+        <span>
+          Nearby pockets reflect local micro-climate variations: coastal sea-breezes, traffic
+          corridors, and industrial plumes.
+        </span>
       </div>
     </div>
   );

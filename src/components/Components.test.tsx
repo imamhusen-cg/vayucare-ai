@@ -6,6 +6,8 @@ import { IndoorTab } from './tabs/IndoorTab';
 import { AQIDashboard } from './AQIDashboard';
 import { AdvisoryModal } from './AdvisoryModal';
 import { ActionImpactCard } from './ActionImpactCard';
+import { Header } from './Header';
+import { ChatDrawer } from './ChatDrawer';
 import * as aqiService from '../services/aqiService';
 import * as geminiService from '../services/geminiService';
 import type { AQIData, GuidanceResponse } from '../types';
@@ -38,15 +40,34 @@ function makeGuidance(windowStrategy: string): GuidanceResponse {
     data: {
       summary: { alertLevel: 'poor', headline: 'Poor air quality', mainRisk: 'High PM2.5' },
       routinePlanner: {
-        morning: { timeWindow: '6-9 AM', recommendation: 'Stay indoors. Wear N95.', actions: [], maskRequired: true, outdoorSafe: false },
-        afternoon: { timeWindow: '12-4 PM', recommendation: 'Short errands only. Mask up.', actions: [], maskRequired: true, outdoorSafe: false },
-        evening: { timeWindow: '5-9 PM', recommendation: 'Keep sealed. Run purifier.', actions: [], maskRequired: true, outdoorSafe: false },
+        morning: {
+          timeWindow: '6-9 AM',
+          recommendation: 'Stay indoors. Wear N95.',
+          actions: [],
+          maskRequired: true,
+          outdoorSafe: false,
+        },
+        afternoon: {
+          timeWindow: '12-4 PM',
+          recommendation: 'Short errands only. Mask up.',
+          actions: [],
+          maskRequired: true,
+          outdoorSafe: false,
+        },
+        evening: {
+          timeWindow: '5-9 PM',
+          recommendation: 'Keep sealed. Run purifier.',
+          actions: [],
+          maskRequired: true,
+          outdoorSafe: false,
+        },
         commuteAdvice: 'Use enclosed transit.',
         errandBundling: 'Bundle midday.',
       },
       indoorAQ: {
         windowStrategy,
-        purifierAdvice: 'Run HEPA purifier continuously in bedrooms and keep exterior doors sealed.',
+        purifierAdvice:
+          'Run HEPA purifier continuously in bedrooms and keep exterior doors sealed.',
         zeroCostTips: ['Wet mop floors twice daily'],
         kitchenTips: ['Run chimney before cooking'],
         plantSuggestions: ['Snake Plant (Formaldehyde filter)'],
@@ -159,5 +180,46 @@ describe('Core UI Components', () => {
       />
     );
     expect(screen.getByText(/You're already doing the top protective actions/i)).toBeTruthy();
+  });
+
+  it('Header renders brand, city badge, GPS locate and Sync buttons', async () => {
+    render(
+      <AppProvider>
+        <Header />
+      </AppProvider>
+    );
+
+    expect(screen.getByText('VayuCare')).toBeTruthy();
+    const syncBtn = screen.getByLabelText('Refresh telemetry data');
+    fireEvent.click(syncBtn);
+    await waitFor(() => {
+      expect(vi.mocked(aqiService.fetchAQI)).toHaveBeenCalled();
+    });
+  });
+
+  it('ChatDrawer opens via copilot toggle and renders smart prompt chips', async () => {
+    const { useApp } = await import('../context/AppContext');
+    function ChatHarness() {
+      const { setChatOpen } = useApp();
+      return (
+        <>
+          <button type="button" onClick={() => setChatOpen(true)}>
+            Open Drawer
+          </button>
+          <ChatDrawer />
+        </>
+      );
+    }
+
+    render(
+      <AppProvider>
+        <ChatHarness />
+      </AppProvider>
+    );
+
+    fireEvent.click(screen.getByText('Open Drawer'));
+    await waitFor(() => {
+      expect(screen.getByText('Outdoor safety for children')).toBeTruthy();
+    });
   });
 });

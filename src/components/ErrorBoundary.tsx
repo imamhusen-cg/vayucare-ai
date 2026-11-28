@@ -36,8 +36,8 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div 
-          role="alert" 
+        <div
+          role="alert"
           aria-live="assertive"
           className="min-h-[280px] p-6 rounded-2xl bg-ink-900 border border-rose-500/30 flex flex-col items-center justify-center text-center space-y-4 max-w-lg mx-auto my-8 shadow-2xl"
         >

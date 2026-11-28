@@ -35,13 +35,17 @@ export function Header() {
             className="btn-secondary text-xs py-1.5 px-2 sm:px-2.5 flex items-center gap-1.5 text-accent hover:text-white flex-shrink-0 min-h-[36px] touch-manipulation"
           >
             <LocateFixed className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">{isLocating ? 'Locating...' : 'Current location'}</span>
+            <span className="hidden sm:inline">
+              {isLocating ? 'Locating...' : 'Current location'}
+            </span>
           </button>
 
           {/* Top Navbar Active City Badge */}
           <div className="flex items-center gap-1 sm:gap-1.5 text-xs text-ink-200 bg-ink-900 border border-ink-100/[0.08] px-2 sm:px-2.5 py-1.5 rounded-lg font-mono min-w-0 flex-shrink min-h-[36px]">
             <MapPin className="w-3.5 h-3.5 text-accent flex-shrink-0" />
-            <span className="truncate max-w-[85px] xs:max-w-[120px] sm:max-w-[160px] font-medium">{profile.city}</span>
+            <span className="truncate max-w-[85px] xs:max-w-[120px] sm:max-w-[160px] font-medium">
+              {profile.city}
+            </span>
           </div>
 
           {/* Sync Button */}
@@ -51,7 +55,9 @@ export function Header() {
             aria-label="Refresh telemetry data"
             className="btn-secondary flex items-center gap-1.5 text-xs py-1.5 px-2.5 sm:px-3 flex-shrink-0 min-h-[36px] touch-manipulation"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-ink-400 ${isLoadingAQI ? 'animate-spin text-accent' : ''}`} />
+            <RefreshCw
+              className={`w-3.5 h-3.5 text-ink-400 ${isLoadingAQI ? 'animate-spin text-accent' : ''}`}
+            />
             <span className="hidden xs:inline">{isLoadingAQI ? 'Syncing...' : 'Sync'}</span>
           </button>
         </div>

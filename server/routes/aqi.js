@@ -1,7 +1,7 @@
 // @ts-check
 const express = require('express');
-/** @type {any} */
-const axios = require('axios');
+/** @type {import('axios').AxiosStatic} */
+const axios = /** @type {never} */ (require('axios'));
 const { BoundedTTLCache } = require('../utils/cpcb');
 const {
   sanitizeQuery,
@@ -35,7 +35,9 @@ router.get('/geo', async (req, res) => {
     lng < -180 ||
     lng > 180
   ) {
-    return res.status(400).json({ error: 'Valid latitude (-90..90) and longitude (-180..180) are required' });
+    return res
+      .status(400)
+      .json({ error: 'Valid latitude (-90..90) and longitude (-180..180) are required' });
   }
 
   if (!isValidToken(token)) {
@@ -57,7 +59,7 @@ router.get('/geo', async (req, res) => {
     res.json(payload);
   } catch (err) {
     console.error('WAQI geo fetch error:', err.message);
-    res.json(getDemoFallbackData('Current Location', err.message));
+    res.json(getDemoFallbackData('Current Location', 'Live station feed temporarily unavailable'));
   }
 });
 
@@ -101,7 +103,7 @@ router.get('/search', async (req, res) => {
       unique.push({
         uid: s.uid,
         name: s.station.name,
-        aqi: Number.isNaN(aqiNum) ? (s.aqi || 'N/A') : aqiNum,
+        aqi: Number.isNaN(aqiNum) ? s.aqi || 'N/A' : aqiNum,
         time: s.time?.stime || '',
         city: s.station.name.split(',')[1]?.trim() || s.station.name.split(',')[0]?.trim() || q,
         url: s.station?.url,
@@ -120,7 +122,11 @@ router.get('/search', async (req, res) => {
     res.json(payload);
   } catch (err) {
     console.error('WAQI Indian search error:', err.message);
-    res.json({ status: 'error', data: [], message: err.message });
+    res.json({
+      status: 'error',
+      data: [],
+      message: 'Unable to search Indian air stations right now',
+    });
   }
 });
 
@@ -159,7 +165,9 @@ router.get('/station', async (req, res) => {
     res.json(payload);
   } catch (err) {
     console.error('WAQI station fetch error:', err.message);
-    res.json(getDemoFallbackData(`Station #${rawUid}`, err.message));
+    res.json(
+      getDemoFallbackData(`Station #${rawUid}`, 'Live station feed temporarily unavailable')
+    );
   }
 });
 
@@ -220,7 +228,7 @@ router.get('/city', async (req, res) => {
     throw new Error(`No active CPCB Indian monitoring station currently available for ${city}`);
   } catch (err) {
     console.error('AQI Indian fetch error for %s: %s', city, err.message);
-    res.json(getDemoFallbackData(city, err.message));
+    res.json(getDemoFallbackData(city, 'Live station feed temporarily unavailable'));
   }
 });
 

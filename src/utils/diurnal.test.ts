@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  computeDiurnalData,
-  getDiurnalVerdict,
-  buildSplinePaths,
-} from './diurnal';
+import { computeDiurnalData, getDiurnalVerdict, buildSplinePaths } from './diurnal';
 
 describe('Diurnal Pattern Model & Anchoring', () => {
   it('generates 24 hourly points and anchors currentHour exactly to liveAQI', () => {

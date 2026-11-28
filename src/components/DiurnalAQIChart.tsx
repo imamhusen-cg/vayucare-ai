@@ -26,7 +26,7 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
 
   const minVal = 0;
   const maxVal = useMemo(
-    () => Math.max(300, Math.ceil((Math.max(...data.map(d => d.aqi)) * 1.15) / 50) * 50),
+    () => Math.max(300, Math.ceil((Math.max(...data.map((d) => d.aqi)) * 1.15) / 50) * 50),
     [data]
   );
 
@@ -65,7 +65,7 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
     const clampedX = Math.max(padLeft, Math.min(svgWidth - padRight, svgX));
     const normalized = (clampedX - padLeft) / chartWidth;
     const hourIndex = Math.min(23, Math.max(0, Math.round(normalized * 23)));
-    setHoveredIndex(prev => (prev === hourIndex ? prev : hourIndex));
+    setHoveredIndex((prev) => (prev === hourIndex ? prev : hourIndex));
   };
 
   const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -99,7 +99,8 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
               24-Hour Diurnal Pattern & Safe Window
             </h3>
             <p className="text-[10px] text-ink-400">
-              Typical urban diurnal pattern (model estimate anchored to current hour, not a weather forecast)
+              Typical urban diurnal pattern (model estimate anchored to current hour, not a weather
+              forecast)
             </p>
           </div>
         </div>
@@ -283,7 +284,7 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
           )}
 
           {/* X-Axis Hour Labels */}
-          {[0, 4, 8, 12, 16, 20].map(h => {
+          {[0, 4, 8, 12, 16, 20].map((h) => {
             const pt = points[h];
             if (!pt) return null;
             return (
@@ -308,11 +309,12 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
           className="absolute top-1 pointer-events-none z-20 transition-all duration-150 ease-out"
           style={{
             left: `${((activePoint.x / svgWidth) * 100).toFixed(1)}%`,
-            transform: activePoint.hour < 5
-              ? 'translateX(0%)'
-              : activePoint.hour > 18
-              ? 'translateX(-100%)'
-              : 'translateX(-50%)'
+            transform:
+              activePoint.hour < 5
+                ? 'translateX(0%)'
+                : activePoint.hour > 18
+                  ? 'translateX(-100%)'
+                  : 'translateX(-50%)',
           }}
         >
           <div className="bg-[#090e17]/95 backdrop-blur-xl border border-ink-100/[0.14] rounded-xl p-2.5 sm:p-3 shadow-panel min-w-[190px] sm:min-w-[220px] max-w-[260px] space-y-1.5">
@@ -327,7 +329,9 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
                   </span>
                 )}
               </div>
-              <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded border font-medium ${verdictInfo.badgeClass}`}>
+              <span
+                className={`text-[9px] font-mono px-1.5 py-0.2 rounded border font-medium ${verdictInfo.badgeClass}`}
+              >
                 {verdictInfo.badge}
               </span>
             </div>
@@ -340,7 +344,9 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
                 </span>
                 <span className="text-[10px] text-ink-400 font-mono">Projected AQI</span>
               </div>
-              <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${getAQIBadgeClass(activePoint.aqi)}`}>
+              <span
+                className={`text-[10px] font-mono px-2 py-0.5 rounded border ${getAQIBadgeClass(activePoint.aqi)}`}
+              >
                 {activePoint.category}
               </span>
             </div>
