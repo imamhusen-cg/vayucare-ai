@@ -5,6 +5,7 @@ const rateLimit = /** @type {unknown} */ (require('express-rate-limit'));
 const { BoundedTTLCache } = require('../utils/cpcb');
 const { getDynamicAdvisory } = require('../utils/advisories');
 const { isLikelyValidKey, callGemini, cleanAndParseJSON } = require('../utils/geminiClient');
+const { redactSensitiveText } = require('../utils/waqiHelpers');
 const {
   sanitizeString,
   sanitizeProfile,
@@ -77,7 +78,7 @@ router.post('/guidance', async (req, res) => {
     geminiCache.set(cacheKey, payload);
     res.json(payload);
   } catch (err) {
-    console.warn('Gemini guidance fallback triggered:', err.message);
+    console.warn('Gemini guidance fallback triggered:', redactSensitiveText(err?.message));
     res.json(getDynamicGuidance(profile, aqiData, 'Local Telemetry Rules • Grounded in CPCB Data'));
   }
 });
@@ -113,16 +114,25 @@ router.post('/chat', async (req, res) => {
       15000
     );
 
-    const text = response.data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const text = (response.data.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+    if (!text) {
+      return res.json({
+        status: 'ok',
+        reply: getDynamicChatReply(question, profile, aqiData, history),
+        reasoningSteps,
+        suggestedFollowUps,
+        source: 'Local Telemetry Rules • Grounded in CPCB Data',
+      });
+    }
     res.json({
       status: 'ok',
-      reply: text.trim(),
+      reply: text,
       reasoningSteps,
       suggestedFollowUps,
       source: `Google Gemini (${model})`,
     });
   } catch (err) {
-    console.warn('Gemini chat fallback triggered:', err.message);
+    console.warn('Gemini chat fallback triggered:', redactSensitiveText(err?.message));
     res.json({
       status: 'ok',
       reply: getDynamicChatReply(question, profile, aqiData, history),
@@ -142,7 +152,8 @@ router.post('/advisory', async (req, res) => {
     req.body?.audience || req.body?.profile?.targetAudience || 'rwa',
     20
   );
-  const audience = ['rwa', 'family', 'school'].includes(rawAudience) ? rawAudience : 'rwa';
+  /** @type {'rwa' | 'family' | 'school'} */
+  const audience = rawAudience === 'family' || rawAudience === 'school' ? rawAudience : 'rwa';
   const language = req.body?.language === 'hi' ? 'hi' : 'en';
 
   if (!isLikelyValidKey(apiKey)) {
@@ -173,15 +184,19 @@ router.post('/advisory', async (req, res) => {
 
     const text = response.data.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const parsed = cleanAndParseJSON(text);
+    const advisory =
+      typeof parsed?.advisory === 'string' && parsed.advisory.trim()
+        ? parsed.advisory.trim()
+        : getDynamicAdvisory(profile, aqiData, audience, language);
     const payload = {
       status: 'ok',
-      advisory: parsed.advisory || text.trim(),
+      advisory,
       source: `Google Gemini (${model})`,
     };
     geminiCache.set(cacheKey, payload);
     res.json(payload);
   } catch (err) {
-    console.warn('Gemini advisory fallback triggered:', err.message);
+    console.warn('Gemini advisory fallback triggered:', redactSensitiveText(err?.message));
     res.json({
       status: 'ok',
       advisory: getDynamicAdvisory(profile, aqiData, audience, language),

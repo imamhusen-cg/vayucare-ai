@@ -97,9 +97,16 @@ describe('CPCB Scale Categories and Badges', () => {
     expect(getAQIColor(450)).toBe('text-[#dc2626]');
   });
 
-  it('returns valid badge classes', () => {
+  it('returns valid badge classes across all AQI bands and non-finite inputs', () => {
     expect(getAQIBadgeClass(40)).toContain('border');
+    expect(getAQIBadgeClass(80)).toContain('#84cc16');
     expect(getAQIBadgeClass(150)).toContain('border');
+    expect(getAQIBadgeClass(250)).toContain('#f97316');
+    expect(getAQIBadgeClass(350)).toContain('#ef4444');
+    expect(getAQIBadgeClass(450)).toContain('#991b1b');
+    expect(getAQIBadgeClass(Number.NaN)).toContain('#eab308');
+    expect(getCPCBScaleCategory(Number.NaN)).toBe('Moderate');
+    expect(getAQIColor(Number.NaN)).toBe('text-[#eab308]');
   });
 });
 
@@ -137,6 +144,10 @@ describe('Atmospheric Ambient Glow', () => {
     expect(goodGlow.hex).toBe('#10B981');
     expect(goodGlow.gradient).toContain('radial-gradient');
 
+    expect(getAQIAmbientGlowColor(150).hex).toBe('#F59E0B');
+    expect(getAQIAmbientGlowColor(250).hex).toBe('#F97316');
+    expect(getAQIAmbientGlowColor(350).hex).toBe('#EF4444');
+
     const severeGlow = getAQIAmbientGlowColor(450);
     expect(severeGlow.hex).toBe('#BE123C');
     expect(severeGlow.gradient).toContain('radial-gradient');
@@ -149,9 +160,14 @@ describe('Telemetry Formatting Utilities', () => {
     expect(formatPollutant(null)).toBe('—');
   });
 
-  it('formats relative and timestamp strings', () => {
-    const now = new Date().toISOString();
-    expect(formatTimeAgo(now)).toBe('Just synced');
-    expect(formatTimestamp(now)).toBeTruthy();
+  it('formats relative and timestamp strings including older and invalid dates', () => {
+    const now = Date.now();
+    expect(formatTimeAgo(new Date(now).toISOString())).toBe('Just synced');
+    expect(formatTimeAgo(new Date(now - 25 * 60000).toISOString())).toBe('25m ago');
+    expect(formatTimeAgo(new Date(now - 65 * 60000).toISOString())).toBe('1h ago');
+    expect(formatTimeAgo(new Date(now - 4 * 3600000).toISOString())).toBe('4h ago');
+    expect(formatTimeAgo(new Date(now - 49 * 3600000).toISOString())).toBe('2d ago');
+    expect(formatTimeAgo('not-a-date')).toBe('Current cycle');
+    expect(formatTimestamp(new Date(now).toISOString())).toBeTruthy();
   });
 });

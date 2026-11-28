@@ -81,25 +81,25 @@ Instantly test localized, personalized AI recommendations without manual data en
 
 ---
 
-## 🏛️ System Architecture
+## 🏛️ System Architecture & Project Structure
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
 │                        Vite + React 18 Frontend                        │
 │   • Bento Grid Layout (WCAG AA Dark Palette + Reduced Motion Support)  │
-│   • Modular Components: ExposureSummaryCard, StationSearch, ErrorTrap  │
-│   • 350ms RAF Animated Interpolation (useAnimatedNumber)               │
-│   • Rollup Code Splitting: vendor-react & vendor-ui chunks             │
+│   • Modular UI: AQIDashboard, DiurnalAQIChart, ProfileBar, ChatDrawer   │
+│   • WAI-ARIA Tabs, Combobox, Meter, Slider & ErrorBoundary Recovery    │
+│   • 350ms RAF Animated Interpolation + Rollup Code-Split Chunks        │
 └───────────────────────────────────┬────────────────────────────────────┘
                                     │ /api/* (Reverse Proxy)
                                     ▼
 ┌────────────────────────────────────────────────────────────────────────┐
-│                      Express.js API Backend Layer                      │
-│   • Bounded LRU TTL In-Memory Cache (5m Telemetry / 5m Guidance)       │
-│   • Compression Middleware (Gzip wire compression)                     │
+│                      Express 5 API Backend Layer                       │
+│   • Bounded LRU TTL In-Memory Cache (3m Telemetry / 5m Gemini Cache)   │
+│   • Compression Middleware (Gzip) & 10kb JSON Body Guard (400 on bad)  │
 │   • Tiered Rate Limiting (60/min global, 20/min /api/gemini/*)         │
-│   • Strict Input Sanitization, Commute Whitelist & Helmet Security     │
-│   • Zero Client Key Exposure (Server-Side Proxying)                    │
+│   • Input Sanitization, Indian Station Filter, Secret-Redacting Logs   │
+│   • Zero Client Key Exposure + Schema-Normalized Gemini JSON Contract  │
 ├───────────────────────────────────┬────────────────────────────────────┤
 │                                   │                                    │
 ▼                                   ▼                                    ▼
@@ -107,11 +107,44 @@ WAQI Live CPCB Ingestion     Google Gemini Flash (3.x/Latest) Deterministic Fall
 (Strict Indian Station Filter) (Structured JSON Contract) (CPCB Baseline Guard)
 ```
 
+### Key Directories & Modules
+
+- `src/components/` — Top-level views (`AQIDashboard.tsx`, `ProfileBar.tsx`, `ChatDrawer.tsx`, `AdvisoryModal.tsx`, `DiurnalAQIChart.tsx`, `ErrorBoundary.tsx`) with focused subfolders:
+  - `src/components/chat/` — `ChatContextStrip.tsx`, `ChatMessageList.tsx`, `chatPrompts.ts`
+  - `src/components/dashboard/` — `AQIScaleBar.tsx` (`role="meter"`)
+  - `src/components/diurnal/` — `DiurnalTooltip.tsx`, `DiurnalMilestones.tsx`
+  - `src/components/tabs/` — `TabNav.tsx`, `RoutineTab.tsx`, `IndoorTab.tsx`, `SustainableTab.tsx`, `GuidanceSkeleton.tsx`
+- `src/utils/` — Pure scientific/domain modules: `aqi.ts` (CPCB IND-AQI), `exposure.ts` (24h dose & Berkeley Earth equivalence), `actionImpact.ts` (counterfactual ranker), `diurnal.ts` (spline & inversion curve), `stationRadar.ts`, `markdown.tsx`, `share.ts`, `storage.ts`, `advisories.ts`.
+- `server/` — Standalone Express 5 service (`tsconfig.server.json` with `// @ts-check` JSDoc verification):
+  - `server/routes/` — `aqi.js` (WAQI proxy + station filter), `gemini.js` (structured guidance, multi-turn chat, advisories)
+  - `server/utils/` — `cpcb.js`, `waqiHelpers.js`, `geminiClient.js`, `geminiPrompts.js`, `geminiFallbacks.js`, `advisories.js`
+
+> **Architectural Boundary Note:** `src/utils/aqi.ts` and `server/utils/cpcb.js` intentionally maintain parallel CPCB breakpoint definitions so the Express backend deploys standalone via Vercel's `services.server.root: "server"` without cross-package path escapes.
+
+---
+
+## 🛡️ Security, Accessibility & Design Notes
+
+### Security & Privacy Architecture
+- **Server-Side Key Isolation:** `WAQI_API_TOKEN` and `GEMINI_API_KEY` remain strictly in `server/.env` (`.gitignore`d) and never ship in client bundles. Gemini calls authenticate via `x-goog-api-key` headers rather than URL parameters.
+- **Secret-Redacting Logs & Safe Errors:** `redactSensitiveText` strips `token=...` query params and Google API key patterns from server error logs; routes return generic error messages rather than internal stack traces.
+- **Transport, Header & Payload Hardening:** Helmet (`frameguard: deny`, `referrerPolicy`), environment-scoped CORS, Vercel CSP (`script-src 'self'`, `object-src 'none'`), HSTS, `10kb` JSON limit (with explicit `400` on malformed JSON), strict string/coordinate/UID validation, and `noopener,noreferrer` Share links.
+- **Privacy Disclosure:** Household flags remain in browser `localStorage` and are sent only alongside city telemetry to `/api/gemini/*` when generating guidance.
+
+### Accessibility (WCAG 2.1 AA & WAI-ARIA)
+- Semantic landmarks (`<header>`, `<nav>`, `<main>`, `<section>`, `<footer>`), skip-to-main-content link, and unbroken heading hierarchy (`h1` -> `h2` -> `h3`).
+- Full WAI-ARIA widgets: keyboard arrow/Home/End navigation on `TabNav` (`id` <-> `aria-labelledby`), ARIA Combobox (`role="combobox"`, `listbox`, `option`) in `StationSearch`, `role="meter"` on the CPCB scale spectrum bar, keyboard-inspectable `role="slider"` on `DiurnalAQIChart`, focus management + Escape dismissal on modals/drawers, and `prefers-reduced-motion` support.
+
+### Known Limitations & Scientific Assumptions
+- **24-Hour Diurnal Curve:** Shows a generalized Indian urban inversion profile calibrated so the current local hour matches live station AQI; it is a behavioral pattern aid, not a numerical NWP weather forecast.
+- **Spatial Radar Pockets:** The Nearby Stations view compares surrounding typical urban micro-climates relative to the active station baseline unless a user explicitly searches and selects another physical WAQI station.
+- **Exposure Dose Model:** Uses representative adult minute ventilation (~15 m³/day baseline), conservative ~45% real-world N95 fit efficiency, and ~82% HEPA reduction for relative action prioritization—not clinical medical diagnostics.
+
 ---
 
 ## 🧪 Automated Testing & Coverage
 
-VayuCare AI includes **81 automated tests across 16 suites** (67 frontend Vitest + 14 backend `node:test`), verified in CI alongside **ESLint** (`0` warnings/errors), **Prettier formatting** (`format:check`), and **strict TypeScript** (`tsc --noEmit` + `tsconfig.server.json` `@ts-check`):
+VayuCare AI includes **95 automated tests across 18 suites** (79 frontend Vitest in 16 files + 16 backend `node:test` in 2 suites), verified in CI alongside **ESLint** (`0` warnings/errors), **Prettier formatting** (`format:check`), **strict TypeScript** (`tsc --noEmit` + `tsconfig.server.json` `@ts-check`), and V8 coverage thresholds (`≥85%` Stmts/Lines, `≥80%` Branches, `≥82%` Functions):
 
 ```bash
 # Run ESLint, Prettier format check & client+server TypeScript verification
@@ -120,7 +153,7 @@ npm run lint && npm run format:check && npm run typecheck
 # Run both Frontend & Backend test suites
 npm run test:all
 
-# Run Vitest with V8 code coverage report
+# Run Vitest with V8 code coverage report & threshold gate
 npm run test:coverage
 ```
 
@@ -128,22 +161,24 @@ npm run test:coverage
 
 | Suite | Runner | Tests | Target Verification |
 | :--- | :---: | :---: | :--- |
-| `src/utils/aqi.test.ts` | Vitest | **19** | CPCB breakpoints (all 6 categories), honest sensor pass-through vs missing estimation flags, tailwind classes, WHO 24h multiplier math, metro city registry. |
+| `src/utils/aqi.test.ts` | Vitest | **19** | CPCB breakpoints (all 6 categories), honest sensor pass-through vs missing estimation flags, tailwind classes, WHO 24h multiplier math, relative timestamps. |
 | `src/utils/exposure.test.ts` | Vitest | **10** | Commute normalization, baseline dose, HEPA indoor savings, N95 fit shielding, 2-part mitigation %, vulnerability weights, cigarette equivalence. |
+| `src/components/Components.test.tsx` | Vitest | **7** | Rendering of Bento cards, Header actions, PresetBanner matching, IndoorTab window heuristics, AdvisoryModal Hindi switch, ActionImpactCard ranker. |
+| `src/components/Workflows.test.tsx` | Vitest | **7** | End-to-end `App` layout, `ChatDrawer` send/copy/clear/fallback, `AdvisoryModal` raw markdown & share, `StationSearch` ARIA listbox, `TabNav` keyboard arrows, `DiurnalAQIChart` hover/keyboard, `NearbyStationsView` radar. |
+| `src/context/AppContext.test.tsx` | Vitest | **5** | Profile state persistence, last-known cache SWR, GPS geolocation success/error, station switching without stale overwrites, chat state persistence. |
+| `src/hooks/useAnimatedNumber.test.ts` | Vitest | **5** | Initial render value, RAF easing loop interpolation, decimal rounding, reduced motion support. |
+| `src/services/services.test.ts` | Vitest | **4** | AQI fetch logic, geo-lookup, station search, Gemini service contracts and HTTP error handling. |
 | `src/utils/actionImpact.test.ts` | Vitest | **3** | Counterfactual Action Impact Ranker determinism, non-negative savings invariant, exclusion of adopted habits. |
 | `src/utils/diurnal.test.ts` | Vitest | **3** | 24-hour diurnal curve anchoring to current hour live AQI, verdicts, and SVG Bezier spline generation. |
-| `src/utils/stationRadar.test.ts` | Vitest | **2** | Spatial airshed pocket generation across Delhi, Mumbai, Bengaluru, and procedural Indian cities. |
 | `src/utils/storage.test.ts` | Vitest | **3** | LocalStorage profile persistence, corrupt-JSON recovery, SWR city AQI caching, and Copilot history caps. |
-| `src/utils/markdown.test.tsx` | Vitest | **2** | Copilot safe inline markdown parsing, headings, bullets, and blank line rendering. |
+| `src/utils/markdown.test.tsx` | Vitest | **3** | Copilot inline markdown, headings, bullets, and WhatsApp preview header/sign-off formatting. |
 | `src/utils/advisories.test.ts` | Vitest | **2** | WhatsApp RWA advisory generation in English and Hindi for family and community audiences. |
+| `src/utils/share.test.ts` | Vitest | **2** | Safe clipboard copy promise/fallback handling and `noopener,noreferrer` WhatsApp URL sharing. |
+| `src/utils/stationRadar.test.ts` | Vitest | **2** | Spatial airshed pocket generation across Delhi, Mumbai, Bengaluru, and procedural Indian cities. |
 | `src/constants/presets.test.ts` | Vitest | **2** | Completeness and validity of demo presets and Indian city registry. |
-| `src/hooks/useAnimatedNumber.test.ts` | Vitest | **5** | Initial render value, RAF easing loop interpolation, decimal rounding, reduced motion support. |
-| `src/context/AppContext.test.tsx` | Vitest | **3** | Profile state persistence, last-known cache SWR, station switching, preset loading. |
 | `src/components/ErrorBoundary.test.tsx` | Vitest | **2** | Runtime exception boundary isolation and accessible recovery fallback UI. |
-| `src/components/Components.test.tsx` | Vitest | **7** | Rendering of Bento cards, Header actions, ChatDrawer interaction, ActionImpactCard ranker, badges, and accessibility attributes. |
-| `src/services/services.test.ts` | Vitest | **4** | AQI fetch logic, geo-lookup, station search, Gemini service fallbacks. |
-| `server/test/api.test.js (API)` | Node:Test | **9** | `/api/health` + Helmet headers, `/api/aqi/city`, `/api/aqi/search`, `/api/aqi/station`, `/api/aqi/geo`, `/api/gemini/guidance`, multi-turn `/api/gemini/chat`, `/api/gemini/advisory`, 404 handler. |
-| `server/test/api.test.js (Utils)`| Node:Test | **5** | LRU cache eviction, TTL expiry, Indian station validation, Gemini key/JSON helpers, prompt sanitization, bulletin generation. |
+| `server/test/api.test.js (API)` | Node:Test | **10** | `/api/health` + Helmet headers, `/api/aqi/*`, `/api/gemini/*`, malformed JSON 400 guard, 404 handler. |
+| `server/test/api.test.js (Utils)`| Node:Test | **6** | LRU cache eviction, Indian station filter/ranking, secret redaction, schema-normalized partial JSON guidance repair, bulletin generation. |
 
 ---
 

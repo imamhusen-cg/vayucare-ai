@@ -156,6 +156,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [loadGuidance]);
 
+  const syncCityFromStation = useCallback((resolvedCity: string | undefined): UserProfile => {
+    const currentProfile = profileRef.current;
+    const newCity = resolvedCity || currentProfile.city;
+    if (!newCity || newCity === currentProfile.city) {
+      return currentProfile;
+    }
+    const nextProfile = { ...currentProfile, city: newCity };
+    skipNextCityFetchRef.current = true;
+    lastFetchedCityRef.current = newCity;
+    setProfileState(nextProfile);
+    persistProfile(nextProfile);
+    return nextProfile;
+  }, []);
+
   const selectStation = useCallback(
     async (uid: number, stationCity?: string) => {
       aqiAbortRef.current?.abort();
@@ -171,20 +185,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (reqId !== aqiReqIdRef.current) return;
 
         setAqiData(data);
-        const currentProfile = profileRef.current;
-        const newCity = stationCity || data.city || currentProfile.city;
-        const nextProfile =
-          newCity && newCity !== currentProfile.city
-            ? { ...currentProfile, city: newCity }
-            : currentProfile;
-
-        if (nextProfile !== currentProfile) {
-          skipNextCityFetchRef.current = true;
-          lastFetchedCityRef.current = newCity;
-          setProfileState(nextProfile);
-          persistProfile(nextProfile);
-        }
-
+        const nextProfile = syncCityFromStation(stationCity || data.city);
         await loadGuidance(nextProfile, data);
       } catch (err) {
         if (isAbortError(err) || reqId !== aqiReqIdRef.current) return;
@@ -195,7 +196,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [loadGuidance]
+    [loadGuidance, syncCityFromStation]
   );
 
   const selectCurrentLocation = useCallback(async () => {
@@ -225,20 +226,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             }
 
             setAqiData(data);
-            const currentProfile = profileRef.current;
-            const newCity = data.city || currentProfile.city;
-            const nextProfile =
-              newCity !== currentProfile.city
-                ? { ...currentProfile, city: newCity }
-                : currentProfile;
-
-            if (nextProfile !== currentProfile) {
-              skipNextCityFetchRef.current = true;
-              lastFetchedCityRef.current = newCity;
-              setProfileState(nextProfile);
-              persistProfile(nextProfile);
-            }
-
+            const nextProfile = syncCityFromStation(data.city);
             await loadGuidance(nextProfile, data);
             resolve();
           } catch (err: unknown) {
@@ -270,7 +258,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         { timeout: 12000, enableHighAccuracy: true }
       );
     });
-  }, [loadGuidance]);
+  }, [loadGuidance, syncCityFromStation]);
 
   const setProfile = useCallback((newProfile: UserProfile) => {
     setProfileState(newProfile);

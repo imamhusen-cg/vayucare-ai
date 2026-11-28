@@ -1,7 +1,8 @@
 import { useState, useMemo, useRef } from 'react';
-import { Sun, AlertTriangle, Clock, TrendingDown } from 'lucide-react';
-import { getAQIColor, getAQIBadgeClass } from '../utils/aqi';
+import { TrendingDown } from 'lucide-react';
 import { computeDiurnalData, getDiurnalVerdict, buildSplinePaths } from '../utils/diurnal';
+import { DiurnalTooltip } from './diurnal/DiurnalTooltip';
+import { DiurnalMilestones } from './diurnal/DiurnalMilestones';
 
 export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -13,7 +14,6 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
     [currentAQI, currentHour]
   );
 
-  // SVG dimensions
   const svgWidth = 600;
   const svgHeight = 190;
   const padLeft = 40;
@@ -30,7 +30,6 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
     [data]
   );
 
-  // Compute X and Y coordinates for each hour
   const points = useMemo(() => {
     return data.map((d, i) => {
       const x = padLeft + (i / 23) * chartWidth;
@@ -39,27 +38,24 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
     });
   }, [data, chartWidth, chartHeight, padLeft, padTop, maxVal]);
 
-  // Generate smooth cubic Bezier spline path
   const { linePath, areaPath } = useMemo(
     () => buildSplinePaths(points, padTop + chartHeight),
     [points, padTop, chartHeight]
   );
 
-  // Midday safe window boundary coordinates (12 PM to 4 PM, indices 12 to 16)
   const safeWindowX1 = padLeft + (12 / 23) * chartWidth;
   const safeWindowX2 = padLeft + (16 / 23) * chartWidth;
   const safeWindowWidth = safeWindowX2 - safeWindowX1;
 
-  // Active hover point (or defaults to current hour)
   const activeIndex = hoveredIndex !== null ? hoveredIndex : currentHour;
   const activePoint = points[activeIndex] || points[currentHour] || points[12];
   const verdictInfo = getDiurnalVerdict(activePoint);
 
-  // Mouse & Touch interaction handler: supports hover (desktop) & tap/drag (mobile/tablet)
   const updateIndexFromClientX = (clientX: number, target: SVGSVGElement) => {
     const rect = target.getBoundingClientRect();
+    const width = rect.width || svgWidth;
     const relX = clientX - rect.left;
-    const scale = svgWidth / rect.width;
+    const scale = svgWidth / width;
     const svgX = relX * scale;
 
     const clampedX = Math.max(padLeft, Math.min(svgWidth - padRight, svgX));
@@ -82,17 +78,28 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
     updateIndexFromClientX(e.clientX, e.currentTarget);
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent<SVGSVGElement>) => {
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setHoveredIndex((prev) => Math.min(23, (prev ?? currentHour) + 1));
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setHoveredIndex((prev) => Math.max(0, (prev ?? currentHour) - 1));
+    } else if (e.key === 'Escape') {
+      setHoveredIndex(null);
+    }
+  };
+
   const morningPeakVal = points[7]?.aqi || 220;
   const middaySafeVal = points[14]?.aqi || 110;
   const eveningPeakVal = points[19]?.aqi || 210;
 
   return (
     <div className="surface-subcard space-y-3 pt-3.5" ref={containerRef}>
-      {/* Header & Diurnal Indicator */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-ink-100/[0.06]">
         <div className="flex items-center gap-2">
           <div className="w-5 h-5 rounded-md bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
-            <TrendingDown className="w-3 h-3" />
+            <TrendingDown className="w-3 h-3" aria-hidden="true" />
           </div>
           <div>
             <h3 className="text-xs font-semibold text-ink-100 tracking-tight flex items-center gap-1.5">
@@ -105,48 +112,49 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
           </div>
         </div>
 
-        {/* Legend */}
         <div className="flex items-center gap-3 text-[10px] font-mono">
           <span className="flex items-center gap-1 text-emerald-400">
-            <span className="w-2 h-2 rounded-sm bg-emerald-500/80" />
+            <span className="w-2 h-2 rounded-sm bg-emerald-500/80" aria-hidden="true" />
             Midday Safe Window (12–4 PM)
           </span>
           <span className="flex items-center gap-1 text-amber-400">
-            <span className="w-2 h-2 rounded-sm bg-amber-500/80" />
+            <span className="w-2 h-2 rounded-sm bg-amber-500/80" aria-hidden="true" />
             Inversion Peak
           </span>
         </div>
       </div>
 
-      {/* SVG Smooth Area Chart with Dynamic Dark Glass Hover & Tap Tooltip */}
       <div className="relative">
         <svg
-          role="img"
-          aria-label="24-hour diurnal AQI trend model anchored to the current hour"
+          role="slider"
+          tabIndex={0}
+          aria-label="24-hour diurnal AQI trend model anchored to current hour; use Left and Right arrows to inspect hours"
+          aria-valuemin={0}
+          aria-valuemax={23}
+          aria-valuenow={activePoint.hour}
+          aria-valuetext={`${activePoint.timeLabel}: projected AQI ${activePoint.aqi}, ${activePoint.category}`}
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-          className="w-full h-auto cursor-crosshair select-none overflow-visible touch-none"
+          className="w-full h-auto cursor-crosshair select-none overflow-visible touch-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
           onMouseMove={handleMouseMove}
           onMouseLeave={() => setHoveredIndex(null)}
           onTouchStart={handleTouch}
           onTouchMove={handleTouch}
           onClick={handleClick}
+          onKeyDown={handleKeyDown}
         >
           <defs>
-            {/* Primary Area Fill Gradient */}
             <linearGradient id="diurnalAreaGradient" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.28" />
               <stop offset="60%" stopColor="#38bdf8" stopOpacity="0.08" />
               <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
             </linearGradient>
 
-            {/* Midday Safe Window Highlight Band Gradient */}
             <linearGradient id="safeWindowBand" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#10b981" stopOpacity="0.22" />
               <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
             </linearGradient>
           </defs>
 
-          {/* Grid lines (horizontal AQI thresholds) */}
           {[0, Math.round(maxVal / 2), maxVal].map((val, i) => {
             const y = padTop + (1 - val / maxVal) * chartHeight;
             return (
@@ -174,7 +182,6 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
             );
           })}
 
-          {/* Midday Safe Window Band (12 PM - 4 PM) */}
           <rect
             x={safeWindowX1}
             y={padTop}
@@ -204,10 +211,7 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
             strokeWidth="1"
           />
 
-          {/* Area Fill */}
           <path d={areaPath} fill="url(#diurnalAreaGradient)" />
-
-          {/* Spline Line */}
           <path
             d={linePath}
             fill="none"
@@ -217,7 +221,6 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
             strokeLinejoin="round"
           />
 
-          {/* Morning Peak Annotation Dot */}
           <circle
             cx={points[7]?.x}
             cy={points[7]?.y}
@@ -226,8 +229,6 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
             stroke="#06090F"
             strokeWidth="1.5"
           />
-
-          {/* Midday Safe Trough Annotation Dot */}
           <circle
             cx={points[14]?.x}
             cy={points[14]?.y}
@@ -237,7 +238,6 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
             strokeWidth="1.5"
           />
 
-          {/* Current Local Hour Line & Marker */}
           {points[currentHour] && (
             <g>
               <line
@@ -261,7 +261,6 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
             </g>
           )}
 
-          {/* Active Hover / Focus Inspection Needle */}
           {activePoint && (
             <g>
               <line
@@ -283,7 +282,6 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
             </g>
           )}
 
-          {/* X-Axis Hour Labels */}
           {[0, 4, 8, 12, 16, 20].map((h) => {
             const pt = points[h];
             if (!pt) return null;
@@ -304,113 +302,19 @@ export function DiurnalAQIChart({ currentAQI }: { currentAQI: number }) {
           })}
         </svg>
 
-        {/* Floating Dark Glass Interactive Tooltip */}
-        <div
-          className="absolute top-1 pointer-events-none z-20 transition-all duration-150 ease-out"
-          style={{
-            left: `${((activePoint.x / svgWidth) * 100).toFixed(1)}%`,
-            transform:
-              activePoint.hour < 5
-                ? 'translateX(0%)'
-                : activePoint.hour > 18
-                  ? 'translateX(-100%)'
-                  : 'translateX(-50%)',
-          }}
-        >
-          <div className="bg-[#090e17]/95 backdrop-blur-xl border border-ink-100/[0.14] rounded-xl p-2.5 sm:p-3 shadow-panel min-w-[190px] sm:min-w-[220px] max-w-[260px] space-y-1.5">
-            {/* Header: Hour & Badge */}
-            <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-ink-100/[0.08]">
-              <div className="flex items-center gap-1.5 text-xs text-ink-200 font-mono font-medium">
-                <Clock className="w-3.5 h-3.5 text-accent" />
-                <span>{activePoint.timeLabel}</span>
-                {activePoint.hour === currentHour && (
-                  <span className="text-[9px] px-1.5 py-0.2 rounded bg-accent/20 text-accent font-semibold">
-                    NOW
-                  </span>
-                )}
-              </div>
-              <span
-                className={`text-[9px] font-mono px-1.5 py-0.2 rounded border font-medium ${verdictInfo.badgeClass}`}
-              >
-                {verdictInfo.badge}
-              </span>
-            </div>
-
-            {/* Projected AQI & Category */}
-            <div className="flex items-baseline justify-between pt-0.5">
-              <div className="flex items-baseline gap-1.5">
-                <span className={`text-xl font-bold font-mono ${getAQIColor(activePoint.aqi)}`}>
-                  {activePoint.aqi}
-                </span>
-                <span className="text-[10px] text-ink-400 font-mono">Projected AQI</span>
-              </div>
-              <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded border ${getAQIBadgeClass(activePoint.aqi)}`}
-              >
-                {activePoint.category}
-              </span>
-            </div>
-
-            {/* Activity Verdict */}
-            <div className="pt-1.5 border-t border-ink-100/[0.07]">
-              <p className="text-[11px] text-ink-200 leading-snug font-sans">
-                {verdictInfo.verdict}
-              </p>
-            </div>
-          </div>
-        </div>
+        <DiurnalTooltip
+          activePoint={activePoint}
+          currentHour={currentHour}
+          svgWidth={svgWidth}
+          verdictInfo={verdictInfo}
+        />
       </div>
 
-      {/* 3 Key Diurnal Atmospheric Milestones */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-ink-100/[0.06]">
-        {/* Morning Inversion */}
-        <div className="bg-ink-900/60 border border-ink-100/[0.06] rounded-lg p-2">
-          <div className="flex items-center justify-between mb-0.5">
-            <span className="text-[10px] font-medium text-ink-400 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-              Morning Inversion (6–9 AM)
-            </span>
-            <span className="text-[10px] font-mono text-amber-400 font-semibold">
-              ~{morningPeakVal} AQI
-            </span>
-          </div>
-          <p className="text-[9px] text-ink-500 leading-tight">
-            Cool ground traps nocturnal particulates; boundary layer at ~150m.
-          </p>
-        </div>
-
-        {/* Midday Safe Window */}
-        <div className="bg-emerald-500/[0.07] border border-emerald-500/20 rounded-lg p-2">
-          <div className="flex items-center justify-between mb-0.5">
-            <span className="text-[10px] font-medium text-emerald-300 flex items-center gap-1">
-              <Sun className="w-3 h-3 text-emerald-400" />
-              Midday Window (12–4 PM)
-            </span>
-            <span className="text-[10px] font-mono text-emerald-400 font-semibold">
-              ~{middaySafeVal} AQI
-            </span>
-          </div>
-          <p className="text-[9px] text-emerald-400/80 leading-tight">
-            Solar heating expands mixing height to ~1800m. <strong>Safest movement window.</strong>
-          </p>
-        </div>
-
-        {/* Evening Traffic Surge */}
-        <div className="bg-ink-900/60 border border-ink-100/[0.06] rounded-lg p-2">
-          <div className="flex items-center justify-between mb-0.5">
-            <span className="text-[10px] font-medium text-ink-400 flex items-center gap-1">
-              <AlertTriangle className="w-3 h-3 text-orange-400" />
-              Evening Surge (6–9 PM)
-            </span>
-            <span className="text-[10px] font-mono text-orange-400 font-semibold">
-              ~{eveningPeakVal} AQI
-            </span>
-          </div>
-          <p className="text-[9px] text-ink-500 leading-tight">
-            Sunset cool-down compresses mixing height while evening traffic peaks.
-          </p>
-        </div>
-      </div>
+      <DiurnalMilestones
+        morningPeakVal={morningPeakVal}
+        middaySafeVal={middaySafeVal}
+        eveningPeakVal={eveningPeakVal}
+      />
     </div>
   );
 }

@@ -9,9 +9,17 @@ const {
   BoundedTTLCache,
 } = require('../utils/cpcb');
 const { getDynamicAdvisory } = require('../utils/advisories');
-const { isIndianStation, sanitizeQuery, formatStationData } = require('../utils/waqiHelpers');
+const {
+  redactSensitiveText,
+  isValidToken,
+  isIndianStation,
+  filterAndRankIndianStations,
+  sanitizeQuery,
+  formatStationData,
+} = require('../utils/waqiHelpers');
 const { isLikelyValidKey, cleanAndParseJSON } = require('../utils/geminiClient');
 const { sanitizeProfile, sanitizeHistory } = require('../utils/geminiPrompts');
+const { ensureTwoSentencesGuidance } = require('../utils/geminiFallbacks');
 
 describe('Server CPCB Utilities & Cache', () => {
   test('BoundedTTLCache stores, refreshes LRU order, evicts oldest, and expires by TTL', async () => {
@@ -77,6 +85,63 @@ describe('Server CPCB Utilities & Cache', () => {
       ]).length,
       1
     );
+  });
+
+  test('redactSensitiveText, isValidToken, filterAndRankIndianStations, and guidance schema hardening', () => {
+    assert.equal(
+      redactSensitiveText('Failed GET https://api.waqi.info/search/?token=secret123&keyword=delhi'),
+      'Failed GET https://api.waqi.info/search/?token=[REDACTED]&keyword=delhi'
+    );
+    assert.equal(
+      redactSensitiveText('Error with AIzaSyAbCdEf1234567890'),
+      'Error with [REDACTED_KEY]'
+    );
+    assert.equal(isValidToken('   '), false);
+    assert.equal(isValidToken('your_waqi_token_here'), false);
+    assert.equal(isValidToken('waqi_real_token_12345'), true);
+
+    const ranked = filterAndRankIndianStations(
+      [
+        {
+          uid: 1,
+          aqi: '-',
+          time: { stime: '2026-11-28 10:00' },
+          station: { name: 'Tokyo, Japan', url: 'japan/tokyo', country: 'JP' },
+        },
+        {
+          uid: 2,
+          aqi: 'N/A',
+          time: { stime: '2026-11-28 11:00' },
+          station: { name: 'Anand Vihar, Delhi', url: 'india/delhi/anand-vihar', country: 'IN' },
+        },
+        {
+          uid: 3,
+          aqi: '195',
+          time: { stime: '2026-11-28 12:00' },
+          station: { name: 'RK Puram, Delhi', url: 'india/delhi/rk-puram', country: 'IN' },
+        },
+      ],
+      'delhi',
+      'Delhi'
+    );
+    assert.equal(ranked.length, 2);
+    assert.equal(ranked[0].uid, 3);
+
+    // Partial/malformed Gemini guidance JSON must be safely backfilled without runtime holes
+    const repaired = ensureTwoSentencesGuidance(
+      { summary: {}, indoorAQ: { windowStrategy: 'open' }, sustainableAlternatives: [] },
+      { city: 'Kota', hasKids: true, commuteMode: 'Cycle', hasAirPurifier: false },
+      { city: 'Kota', aqi: 230, pm25: 99, pm10: 150 }
+    );
+    assert.ok(repaired.summary.headline.includes('Kota'));
+    assert.ok(repaired.indoorAQ.windowStrategy.length > 25);
+    assert.ok(
+      Array.isArray(repaired.indoorAQ.zeroCostTips) && repaired.indoorAQ.zeroCostTips.length > 0
+    );
+    assert.ok(Array.isArray(repaired.routinePlanner.morning.actions));
+    assert.ok(repaired.sustainableAlternatives.length > 0);
+    assert.ok(repaired.vulnerableGroupAlerts.children);
+    assert.equal(repaired.vulnerableGroupAlerts.seniors, null);
   });
 });
 
@@ -226,6 +291,17 @@ describe('VayuCare API Server Test Suite', () => {
     assert.equal(body.status, 'ok');
     assert.ok(body.advisory.includes('Mumbai'));
     assert.ok(body.advisory.includes('विद्यालय'));
+  });
+
+  test('POST malformed JSON returns 400 Invalid JSON request body', async () => {
+    const res = await fetch(`${baseUrl}/api/gemini/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid-json',
+    });
+    assert.equal(res.status, 400);
+    const body = await res.json();
+    assert.equal(body.error, 'Invalid JSON request body');
   });
 
   test('GET /api/unknown returns 404 not found error', async () => {

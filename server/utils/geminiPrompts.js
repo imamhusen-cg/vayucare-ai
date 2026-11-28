@@ -14,12 +14,20 @@ const ALLOWED_COMMUTE_MODES = new Set([
 
 /**
  * Truncates and strips angle brackets in linear O(n) time.
+ * @param {unknown} str
+ * @param {number} [maxLen]
+ * @returns {string}
  */
 function sanitizeString(str, maxLen = 200) {
   if (!str || typeof str !== 'string') return '';
   return str.slice(0, maxLen).replace(/[<>]/g, '').trim();
 }
 
+/**
+ * Normalizes user household and commute preferences with strict allowlists.
+ * @param {Record<string, any> | null | undefined} profile
+ * @returns {{ city: string, hasKids: boolean, hasSenior: boolean, hasRespiratoryIssues: boolean, commuteMode: string, hasAirPurifier: boolean }}
+ */
 function sanitizeProfile(profile) {
   const rawMode = sanitizeString(profile?.commuteMode || 'Car with AC', 50);
   return {
@@ -32,6 +40,11 @@ function sanitizeProfile(profile) {
   };
 }
 
+/**
+ * Clamps incoming telemetry values and preserves estimation transparency flags.
+ * @param {Record<string, any> | null | undefined} aqiData
+ * @returns {Record<string, any>}
+ */
 function sanitizeAQIData(aqiData) {
   const rawAqi = Number(aqiData?.aqi);
   const aqi = Number.isFinite(rawAqi) ? Math.min(1000, Math.max(0, Math.round(rawAqi))) : 0;
@@ -62,6 +75,11 @@ function sanitizeAQIData(aqiData) {
   };
 }
 
+/**
+ * Filters and caps multi-turn conversation history for Gemini chat grounding.
+ * @param {unknown} rawHistory
+ * @returns {Array<{ role: 'user' | 'assistant', text: string }>}
+ */
 function sanitizeHistory(rawHistory) {
   if (!Array.isArray(rawHistory)) return [];
   return rawHistory
@@ -79,6 +97,12 @@ function sanitizeHistory(rawHistory) {
     }));
 }
 
+/**
+ * Builds the structured JSON guidance prompt grounded in CPCB telemetry and transit infrastructure.
+ * @param {Record<string, any>} profile
+ * @param {Record<string, any>} aqiData
+ * @returns {string}
+ */
 function buildGuidancePrompt(profile, aqiData) {
   const city = aqiData.city || profile.city || 'Indian City';
   const hasMetro = isMetroCity(city);
@@ -160,6 +184,14 @@ Return a JSON object with this EXACT structure:
 }`;
 }
 
+/**
+ * Builds the conversational Copilot prompt grounded in station readings and history.
+ * @param {string} question
+ * @param {Record<string, any>} profile
+ * @param {Record<string, any>} aqiData
+ * @param {Array<{ role: 'user' | 'assistant', text: string }>} history
+ * @returns {string}
+ */
 function buildChatPrompt(question, profile, aqiData, history) {
   const city = aqiData.city || profile.city || 'your area';
   const aqi = aqiData.aqi;
@@ -201,6 +233,13 @@ Format your response using clean, scannable Markdown with clear bold section hea
 Keep response under 160 words, authoritative, compassionate, and highly practical.`;
 }
 
+/**
+ * Builds the bilingual WhatsApp community bulletin prompt for RWA, families, or schools.
+ * @param {Record<string, any>} aqiData
+ * @param {'rwa' | 'family' | 'school'} audience
+ * @param {'en' | 'hi'} language
+ * @returns {string}
+ */
 function buildAdvisoryPrompt(aqiData, audience, language) {
   const audienceDirectives = {
     school: `TARGET AUDIENCE: School Administration, Teachers, and Parents.

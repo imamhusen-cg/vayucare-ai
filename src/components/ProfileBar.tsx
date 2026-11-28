@@ -98,15 +98,22 @@ export function ProfileBar() {
       {/* Daily Commute Mode Selector */}
       <div className="pt-2 border-t border-ink-100/[0.06]">
         <div className="flex items-center justify-between mb-2">
-          <label className="text-xs font-medium text-ink-300 flex items-center gap-1.5">
-            <Car className="w-3.5 h-3.5 text-ink-400" /> Daily commute mode
-          </label>
+          <span
+            id="commute-mode-label"
+            className="text-xs font-medium text-ink-300 flex items-center gap-1.5"
+          >
+            <Car className="w-3.5 h-3.5 text-ink-400" aria-hidden="true" /> Daily commute mode
+          </span>
           <span className="text-[10px] font-mono text-ink-500">
             Affects roadside PM2.5 inhalation
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+        <div
+          role="group"
+          aria-labelledby="commute-mode-label"
+          className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2"
+        >
           {commuteOptions.map((opt) => {
             const isSelected =
               activeNormalizedCommute === opt.mode || profile.commuteMode === opt.mode;
@@ -153,14 +160,18 @@ export function ProfileBar() {
       {/* Household Risk Factors & Equipment */}
       <div className="pt-2 border-t border-ink-100/[0.06]">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-medium text-ink-400">
+          <span id="household-risk-label" className="text-xs font-medium text-ink-400">
             Household profile and air equipment:
           </span>
           <span className="text-[10px] font-mono text-ink-500">
             Toggles HEPA & vulnerability multipliers
           </span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+        <div
+          role="group"
+          aria-labelledby="household-risk-label"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5"
+        >
           {HOUSEHOLD_RISK_ITEMS.map((item) => {
             const isActive = profile[item.key];
             const Icon = item.icon;

@@ -65,7 +65,24 @@ describe('Frontend API Services', () => {
     expect(estResult.pm10Estimated).toBe(true);
   });
 
-  it('fetchStationByUid and fetchAQIByGeo throw on non-ok responses', async () => {
+  it('fetchAQI handles HTTP error and fetchStationByUid / fetchAQIByGeo succeed cleanly', async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 502 });
+    await expect(fetchAQI('Delhi')).rejects.toThrow('AQI API error: 502');
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ ...aqiData, stationUid: 8182 }),
+    });
+    const stationRes = await fetchStationByUid(8182);
+    expect(stationRes.stationUid).toBe(8182);
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ ...aqiData, city: 'Mumbai' }),
+    });
+    const geoRes = await fetchAQIByGeo(19.07, 72.87);
+    expect(geoRes.city).toBe('Mumbai');
+
     fetchMock.mockResolvedValueOnce({ ok: false, status: 400 });
     await expect(fetchStationByUid(999)).rejects.toThrow('Station fetch error: 400');
 
@@ -73,9 +90,20 @@ describe('Frontend API Services', () => {
     await expect(fetchAQIByGeo(28.6, 77.2)).rejects.toThrow('Geo AQI error: 500');
   });
 
-  it('searchStations skips requests shorter than 2 characters and returns [] on HTTP error', async () => {
+  it('searchStations skips short queries, returns station results, and handles HTTP error', async () => {
     expect(await searchStations('a')).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        status: 'ok',
+        data: [{ uid: 8182, name: 'Lodhi Road, Delhi', aqi: 140 }],
+      }),
+    });
+    const hits = await searchStations('Lodhi');
+    expect(hits).toHaveLength(1);
+    expect(hits[0].uid).toBe(8182);
 
     fetchMock.mockResolvedValueOnce({ ok: false, status: 503 });
     expect(await searchStations('delhi')).toEqual([]);
@@ -89,12 +117,18 @@ describe('Frontend API Services', () => {
     const guidance = await fetchGuidance(profile, aqiData);
     expect(guidance.status).toBe('ok');
 
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 500 });
+    await expect(fetchGuidance(profile, aqiData)).rejects.toThrow('Guidance API error: 500');
+
     fetchMock.mockResolvedValueOnce({
       ok: true,
       json: async () => ({ reply: 'Wear N95', suggestedFollowUps: ['Q1'] }),
     });
     const chat = await sendChatMessage('Hello', profile, aqiData);
     expect(chat).toEqual({ reply: 'Wear N95', followUps: ['Q1'] });
+
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 429 });
+    await expect(sendChatMessage('Hello', profile, aqiData)).rejects.toThrow('Chat error');
 
     fetchMock.mockResolvedValueOnce({
       ok: true,

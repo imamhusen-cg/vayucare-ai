@@ -69,13 +69,39 @@ const mockGuidance: GuidanceResponse = {
 };
 
 function Harness() {
-  const { profile, aqiData, selectStation, loadPreset } = useApp();
+  const {
+    profile,
+    aqiData,
+    aqiError,
+    chatMessages,
+    selectStation,
+    loadPreset,
+    selectCurrentLocation,
+    addChatMessage,
+    clearChat,
+  } = useApp();
   return (
     <div>
       <span data-testid="city">{profile.city}</span>
       <span data-testid="station">{aqiData?.stationName || 'none'}</span>
+      <span data-testid="error">{aqiError || 'none'}</span>
+      <span data-testid="chat-count">{chatMessages.length}</span>
       <button onClick={() => selectStation(9001, 'Mumbai')}>Select Mumbai Station</button>
       <button onClick={() => loadPreset('kolkata-student')}>Load Kolkata Preset</button>
+      <button onClick={() => selectCurrentLocation().catch(() => undefined)}>Locate GPS</button>
+      <button
+        onClick={() =>
+          addChatMessage({
+            id: 'test-1',
+            role: 'user',
+            text: 'Status?',
+            timestamp: new Date(),
+          })
+        }
+      >
+        Add Chat
+      </button>
+      <button onClick={clearChat}>Clear Chat</button>
     </div>
   );
 }
@@ -153,5 +179,80 @@ describe('AppContext state & request orchestration', () => {
     // Guidance is refreshed for initial mount and Kolkata preset
     expect(geminiService.fetchGuidance).toHaveBeenCalled();
     expect(vi.mocked(geminiService.fetchGuidance).mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('selectCurrentLocation updates station on GPS grant and reports friendly errors when denied or unsupported', async () => {
+    vi.mocked(aqiService.fetchAQIByGeo).mockResolvedValueOnce(
+      makeAQI('Bengaluru', 'Hebbal, Bengaluru', 88)
+    );
+
+    const getCurrentPosition = vi.fn(
+      (success: PositionCallback, _error?: PositionErrorCallback) => {
+        success({ coords: { latitude: 12.97, longitude: 77.59 } } as GeolocationPosition);
+      }
+    );
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+
+    render(
+      <AppProvider>
+        <Harness />
+      </AppProvider>
+    );
+    await waitFor(() => expect(screen.getByTestId('station').textContent).toBe('Delhi Central'));
+
+    await act(async () => {
+      fireEvent.click(screen.getByText('Locate GPS'));
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('city').textContent).toBe('Bengaluru');
+      expect(screen.getByTestId('station').textContent).toBe('Hebbal, Bengaluru');
+    });
+
+    // Simulate geolocation timeout error
+    getCurrentPosition.mockImplementationOnce((_ok, err) => {
+      err?.({ code: 3, TIMEOUT: 3, POSITION_UNAVAILABLE: 2 } as GeolocationPositionError);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByText('Locate GPS'));
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('error').textContent).toBe('Location request timed out.');
+    });
+
+    // Simulate missing navigator.geolocation
+    Object.defineProperty(navigator, 'geolocation', { configurable: true, value: undefined });
+    await act(async () => {
+      fireEvent.click(screen.getByText('Locate GPS'));
+    });
+    expect(screen.getByTestId('error').textContent).toBe(
+      'Geolocation is not supported by your browser.'
+    );
+  });
+
+  it('handles refreshAQI failure with cached telemetry fallback and chat add/clear persistence', async () => {
+    localStorage.setItem(
+      'vayucare_aqi_cache_v1:delhi',
+      JSON.stringify(makeAQI('Delhi', 'Cached Lodhi', 180))
+    );
+    vi.mocked(aqiService.fetchAQI).mockRejectedValueOnce(new Error('Network down'));
+
+    render(
+      <AppProvider>
+        <Harness />
+      </AppProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('station').textContent).toBe('Cached Lodhi');
+      expect(screen.getByTestId('error').textContent).toContain('showing cached reading');
+    });
+
+    fireEvent.click(screen.getByText('Add Chat'));
+    expect(screen.getByTestId('chat-count').textContent).toBe('1');
+    fireEvent.click(screen.getByText('Clear Chat'));
+    expect(screen.getByTestId('chat-count').textContent).toBe('0');
   });
 });

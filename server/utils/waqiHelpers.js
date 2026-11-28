@@ -41,6 +41,23 @@ const FOREIGN_NAMES = [
   'singapore',
 ];
 
+/**
+ * Redacts potential API keys or query tokens before logging upstream errors.
+ * @param {unknown} input
+ * @returns {string}
+ */
+function redactSensitiveText(input) {
+  if (!input) return 'Unknown error';
+  return String(input)
+    .replace(/([?&]token=)[^&\s]+/gi, '$1[REDACTED]')
+    .replace(/AIza[0-9A-Za-z\-_]{12,}/g, '[REDACTED_KEY]');
+}
+
+/**
+ * Sanitizes city/station search strings against injection or excessive length.
+ * @param {unknown} str
+ * @returns {string}
+ */
 function sanitizeQuery(str) {
   if (!str || typeof str !== 'string') return '';
   return str
@@ -49,10 +66,25 @@ function sanitizeQuery(str) {
     .slice(0, 80);
 }
 
+/**
+ * Validates that a configured WAQI token is non-empty and not a documentation placeholder.
+ * @param {string | undefined} token
+ * @returns {boolean}
+ */
 function isValidToken(token) {
-  return Boolean(token && token !== 'your_waqi_token_here');
+  if (!token || typeof token !== 'string') return false;
+  const trimmed = token.trim().slice(0, 128);
+  if (trimmed.length < 10) return false;
+  return !/your.{0,20}(token|key)|placeholder|dummy|sample/i.test(trimmed);
 }
 
+/**
+ * Determines whether a WAQI monitoring station belongs to India.
+ * @param {string | undefined} stationName
+ * @param {string | undefined} stationUrl
+ * @param {string | undefined} country
+ * @returns {boolean}
+ */
 function isIndianStation(stationName, stationUrl, country) {
   const name = (stationName || '').toLowerCase();
   const url = (stationUrl || '').toLowerCase();
@@ -68,10 +100,68 @@ function isIndianStation(stationName, stationUrl, country) {
   return false;
 }
 
+/**
+ * Filters raw WAQI search hits to unique Indian stations matching `queryLower`,
+ * ranked by valid AQI presence and latest timestamp.
+ * @param {unknown[]} rawList
+ * @param {string} queryLower
+ * @param {string} [fallbackCity]
+ * @param {number} [limit]
+ * @returns {Array<{ uid: number, name: string, aqi: number | string, time: string, city: string, url?: string }>}
+ */
+function filterAndRankIndianStations(rawList, queryLower, fallbackCity = '', limit = 15) {
+  if (!Array.isArray(rawList)) return [];
+  /** @type {Array<{ uid: number, name: string, aqi: number | string, time: string, city: string, url?: string }>} */
+  const unique = [];
+  const seenUids = new Set();
+
+  for (const item of rawList) {
+    const s =
+      /** @type {{ uid?: number, aqi?: number | string, time?: { stime?: string }, station?: { name?: string, url?: string, country?: string } }} */ (
+        item
+      );
+    if (!s || !s.uid || seenUids.has(s.uid) || !s.station?.name) continue;
+    seenUids.add(s.uid);
+
+    const nameLower = s.station.name.toLowerCase();
+    const urlLower = (s.station.url || '').toLowerCase();
+    if (!isIndianStation(s.station.name, s.station.url, s.station.country)) continue;
+    if (queryLower && !nameLower.includes(queryLower) && !urlLower.includes(queryLower)) continue;
+
+    const aqiNum = Number(s.aqi);
+    unique.push({
+      uid: s.uid,
+      name: s.station.name,
+      aqi: s.aqi === '-' || Number.isNaN(aqiNum) ? s.aqi || 'N/A' : aqiNum,
+      time: s.time?.stime || '',
+      city:
+        s.station.name.split(',')[1]?.trim() ||
+        s.station.name.split(',')[0]?.trim() ||
+        fallbackCity,
+      url: s.station?.url,
+    });
+  }
+
+  unique.sort((a, b) => {
+    const aValid = a.aqi !== 'N/A' && a.aqi !== '-' && !Number.isNaN(Number(a.aqi));
+    const bValid = b.aqi !== 'N/A' && b.aqi !== '-' && !Number.isNaN(Number(b.aqi));
+    if (aValid !== bValid) return aValid ? -1 : 1;
+    return (b.time || '').localeCompare(a.time || '');
+  });
+
+  return unique.slice(0, limit);
+}
+
+/**
+ * Formats a raw WAQI feed object into VayuCare's normalized telemetry contract.
+ * @param {Record<string, any>} data
+ * @param {string} [defaultCity]
+ * @returns {Record<string, unknown>}
+ */
 function formatStationData(data, defaultCity = 'Unknown') {
   const aqi = typeof data.aqi === 'number' ? data.aqi : Number(data.aqi) || 0;
   const iaqi = data.iaqi || {};
-  const getPol = (key) => iaqi[key]?.v ?? null;
+  const getPol = (/** @type {string} */ key) => iaqi[key]?.v ?? null;
 
   const { pm25, pm10, pm25Estimated, pm10Estimated } = enforceParticulatePhysics(
     aqi,
@@ -121,6 +211,12 @@ function formatStationData(data, defaultCity = 'Unknown') {
   };
 }
 
+/**
+ * Builds deterministic CPCB baseline telemetry when live WAQI feeds are unavailable.
+ * @param {string} city
+ * @param {string | null} [reason]
+ * @returns {Record<string, unknown>}
+ */
 function getDemoFallbackData(city, reason = null) {
   const aqi = 168;
   const { pm25, pm10 } = enforceParticulatePhysics(aqi, null, null);
@@ -150,9 +246,11 @@ function getDemoFallbackData(city, reason = null) {
 }
 
 module.exports = {
+  redactSensitiveText,
   sanitizeQuery,
   isValidToken,
   isIndianStation,
+  filterAndRankIndianStations,
   formatStationData,
   getDemoFallbackData,
 };

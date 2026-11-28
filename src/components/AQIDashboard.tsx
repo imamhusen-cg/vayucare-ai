@@ -13,11 +13,12 @@ import {
 } from '../utils/aqi';
 import { DiurnalAQIChart } from './DiurnalAQIChart';
 import { NearbyStationsView } from './NearbyStationsView';
+import { AQIScaleBar } from './dashboard/AQIScaleBar';
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber';
 
 function AQISkeleton() {
   return (
-    <div className="surface-card space-y-4 animate-pulse">
+    <div className="surface-card space-y-4 animate-pulse" aria-busy="true">
       <div className="flex justify-between items-center pb-3 border-b border-ink-100/[0.06]">
         <div className="h-4 w-32 bg-ink-800 rounded" />
         <div className="h-4 w-24 bg-ink-800 rounded" />
@@ -33,21 +34,10 @@ function AQISkeleton() {
   );
 }
 
-const CPCB_TICKS = [
-  { val: 0, pct: 0 },
-  { val: 50, pct: 10 },
-  { val: 100, pct: 20 },
-  { val: 200, pct: 40 },
-  { val: 300, pct: 60 },
-  { val: 400, pct: 80 },
-  { val: 500, pct: 100 },
-];
-
 export function AQIDashboard() {
   const { aqiData, isLoadingAQI, aqiError, refreshAQI } = useApp();
   const [heroView, setHeroView] = useState<'telemetry' | 'nearby'>('telemetry');
 
-  // Rules of Hooks: Unconditionally declare hooks at top level before any early returns
   const aqi = aqiData ? aqiData.aqi : 0;
   const animatedAQI = useAnimatedNumber(aqi, 350, 0);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -61,15 +51,15 @@ export function AQIDashboard() {
 
   if (aqiError && !aqiData) {
     return (
-      <div className="surface-card border-red-500/20 bg-red-500/[0.04]">
+      <div className="surface-card border-red-500/20 bg-red-500/[0.04]" role="alert">
         <div className="flex items-start gap-3 text-red-400">
-          <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+          <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden="true" />
           <div className="space-y-1">
             <p className="text-sm font-medium text-ink-100">Unable to load air quality telemetry</p>
             <p className="text-xs text-ink-400">{aqiError}</p>
           </div>
         </div>
-        <button onClick={refreshAQI} className="mt-4 btn-secondary text-xs">
+        <button type="button" onClick={refreshAQI} className="mt-4 btn-secondary text-xs">
           Retry connection
         </button>
       </div>
@@ -83,19 +73,21 @@ export function AQIDashboard() {
   const ageHours = (nowMs - new Date(recordedTime).getTime()) / 3600000;
   const isStaleReading = Number.isFinite(ageHours) && ageHours >= 3;
   const cpcbCategory = getCPCBScaleCategory(aqi);
-  const clampedPercent = Math.min(Math.max((aqi / 500) * 100, 1.5), 98.5);
   const ambientGlow = getAQIAmbientGlowColor(aqi);
 
   return (
-    <div className="relative group">
-      {/* Soft atmospheric radial glow keyed to active CPCB hazard category */}
+    <section aria-labelledby="aqi-telemetry-heading" className="relative group">
+      <h2 id="aqi-telemetry-heading" className="sr-only">
+        Live Air Quality Telemetry for {aqiData.city}
+      </h2>
+
       <div
         className="absolute -inset-3 sm:-inset-5 rounded-3xl opacity-75 blur-3xl pointer-events-none transition-all duration-700 ease-out"
         style={{ background: ambientGlow.gradient }}
+        aria-hidden="true"
       />
 
       <div className="relative z-10 surface-card space-y-5">
-        {/* Inline Refresh Failure Banner while Cached Data remains visible */}
         {aqiError && (
           <div
             role="status"
@@ -112,13 +104,15 @@ export function AQIDashboard() {
           </div>
         )}
 
-        {/* Prominent Demo / Fallback Disclosure Banner */}
         {(aqiData.isDemoData || aqiData.status === 'fallback') && (
           <div
             role="status"
             className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-amber-500/15 border border-amber-400/35 text-amber-200 text-xs"
           >
-            <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+            <AlertTriangle
+              className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
             <div>
               <strong className="font-semibold text-amber-300">
                 Demo / Offline Baseline Mode Active (AQI {aqi}):{' '}
@@ -132,7 +126,6 @@ export function AQIDashboard() {
           </div>
         )}
 
-        {/* Telemetry & Spatial View Header */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-ink-100/[0.06]">
           <div className="flex items-center gap-2 flex-wrap">
             <span
@@ -142,20 +135,24 @@ export function AQIDashboard() {
                   : 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20'
               }`}
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-current" />
+              <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true" />
               {aqiData.isDemoData ? 'Estimated feed' : 'Live station telemetry'}
             </span>
-            <span className="text-xs text-ink-500 flex items-center gap-1">
-              <Database className="w-3.5 h-3.5" />
+            <span className="text-xs text-ink-400 flex items-center gap-1">
+              <Database className="w-3.5 h-3.5" aria-hidden="true" />
               <span className="truncate max-w-[120px] xs:max-w-none">{aqiData.source}</span>
             </span>
           </div>
 
-          {/* Top-Right: Telemetry | Nearby Stations Segmented Toggle & Timestamp */}
           <div className="flex items-center gap-2 sm:gap-2.5">
-            <div className="inline-flex rounded-lg bg-ink-850 p-0.5 border border-ink-100/[0.08] text-xs font-mono">
+            <div
+              role="group"
+              aria-label="Dashboard view mode"
+              className="inline-flex rounded-lg bg-ink-850 p-0.5 border border-ink-100/[0.08] text-xs font-mono"
+            >
               <button
                 type="button"
+                aria-pressed={heroView === 'telemetry'}
                 onClick={() => setHeroView('telemetry')}
                 className={`px-2 sm:px-2.5 py-1 rounded-md text-[11px] transition-all flex items-center gap-1 sm:gap-1.5 min-h-[32px] touch-manipulation ${
                   heroView === 'telemetry'
@@ -163,11 +160,12 @@ export function AQIDashboard() {
                     : 'text-ink-400 hover:text-ink-200'
                 }`}
               >
-                <Activity className="w-3 h-3" />
+                <Activity className="w-3 h-3" aria-hidden="true" />
                 <span>Telemetry</span>
               </button>
               <button
                 type="button"
+                aria-pressed={heroView === 'nearby'}
                 onClick={() => setHeroView('nearby')}
                 className={`px-2 sm:px-2.5 py-1 rounded-md text-[11px] transition-all flex items-center gap-1 sm:gap-1.5 min-h-[32px] touch-manipulation ${
                   heroView === 'nearby'
@@ -175,7 +173,7 @@ export function AQIDashboard() {
                     : 'text-ink-400 hover:text-ink-200'
                 }`}
               >
-                <Radio className="w-3 h-3" />
+                <Radio className="w-3 h-3" aria-hidden="true" />
                 <span>Nearby Stations</span>
               </button>
             </div>
@@ -183,6 +181,7 @@ export function AQIDashboard() {
             <div className="hidden sm:flex items-center gap-1.5 text-xs text-ink-400 font-mono">
               <Clock
                 className={`w-3.5 h-3.5 ${isStaleReading ? 'text-amber-400' : 'text-ink-500'}`}
+                aria-hidden="true"
               />
               <span>{formatTimestamp(recordedTime)}</span>
               <span
@@ -203,7 +202,6 @@ export function AQIDashboard() {
           </div>
         </div>
 
-        {/* View Switcher: Telemetry vs Nearby Stations */}
         {heroView === 'nearby' ? (
           <NearbyStationsView
             city={aqiData.city}
@@ -212,10 +210,9 @@ export function AQIDashboard() {
           />
         ) : (
           <>
-            {/* Main AQI Instrument Readout (CPCB IND-AQI Standard) with animated counter */}
             <div>
               <div className="flex items-center gap-1.5 text-xs font-medium text-ink-400 mb-2">
-                <MapPin className="w-3.5 h-3.5 text-accent flex-shrink-0" />
+                <MapPin className="w-3.5 h-3.5 text-accent flex-shrink-0" aria-hidden="true" />
                 <span className="truncate">{aqiData.stationName}</span>
               </div>
 
@@ -244,7 +241,7 @@ export function AQIDashboard() {
 
               {whoMult && (
                 <p className="text-xs text-ink-300 mt-2.5 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-400" aria-hidden="true" />
                   <span>
                     Fine particulate PM2.5 is{' '}
                     <strong className="text-rose-300 font-medium">{whoMult}</strong>{' '}
@@ -256,63 +253,8 @@ export function AQIDashboard() {
               )}
             </div>
 
-            {/* 6-Segment CPCB Scale Bar & Ticks: 0, 50, 100, 200, 300, 400, 500 */}
-            <div className="space-y-1.5 pt-1">
-              <div className="relative pt-4 pb-1">
-                {/* Needle / Marker */}
-                <div
-                  className="absolute top-0 -translate-x-1/2 flex flex-col items-center transition-all duration-300"
-                  style={{ left: `${clampedPercent}%` }}
-                >
-                  <span className="text-[10px] font-mono font-medium text-ink-200 px-1.5 py-0.2 rounded bg-ink-800 border border-ink-100/[0.1] shadow-subtle mb-0.5">
-                    {animatedAQI}
-                  </span>
-                  <div className="w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-t-[5px] border-t-ink-200" />
-                </div>
+            <AQIScaleBar aqi={aqi} animatedAQI={animatedAQI} category={cpcbCategory} />
 
-                {/* 6-Segment CPCB Scale Bar */}
-                <div className="h-2.5 w-full rounded-full overflow-hidden flex bg-ink-850">
-                  <div style={{ width: '10%' }} className="bg-[#4cc38a]" title="Good (0–50)" />
-                  <div
-                    style={{ width: '10%' }}
-                    className="bg-[#84cc16]"
-                    title="Satisfactory (51–100)"
-                  />
-                  <div
-                    style={{ width: '20%' }}
-                    className="bg-[#eab308]"
-                    title="Moderate (101–200)"
-                  />
-                  <div style={{ width: '20%' }} className="bg-[#f97316]" title="Poor (201–300)" />
-                  <div
-                    style={{ width: '20%' }}
-                    className="bg-[#ef4444]"
-                    title="Very Poor (301–400)"
-                  />
-                  <div style={{ width: '20%' }} className="bg-[#991b1b]" title="Severe (401–500)" />
-                </div>
-              </div>
-
-              {/* Spectrum Scale Labels: 0, 50, 100, 200, 300, 400, 500 */}
-              <div className="relative h-4 text-[10px] font-mono text-ink-500">
-                {CPCB_TICKS.map((tick, idx) => {
-                  let alignClass = '-translate-x-1/2';
-                  if (idx === 0) alignClass = 'translate-x-0';
-                  if (idx === CPCB_TICKS.length - 1) alignClass = '-translate-x-full';
-                  return (
-                    <span
-                      key={tick.val}
-                      className={`absolute top-0 ${alignClass}`}
-                      style={{ left: `${tick.pct}%` }}
-                    >
-                      {tick.val}
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Pollutant Breakdown Grid: 2x2 on phones, 4-column on tablet and desktop */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 pt-2 border-t border-ink-100/[0.06]">
               {[
                 {
@@ -372,12 +314,10 @@ export function AQIDashboard() {
               ))}
             </div>
 
-            {/* 24-Hour Diurnal Inversion & Safe Window Analysis with Interactive Hover Tooltip */}
             <DiurnalAQIChart currentAQI={aqi} />
 
-            {/* Telemetry Cycle Note */}
             <div className="flex items-center gap-1.5 text-[11px] text-ink-400 pt-1">
-              <Info className="w-3.5 h-3.5 flex-shrink-0 text-ink-400" />
+              <Info className="w-3.5 h-3.5 flex-shrink-0 text-ink-400" aria-hidden="true" />
               <span>
                 CPCB broadcast cycle: sensors stream hourly averages. VayuCare syncs the latest
                 available station packet.
@@ -386,6 +326,6 @@ export function AQIDashboard() {
           </>
         )}
       </div>
-    </div>
+    </section>
   );
 }

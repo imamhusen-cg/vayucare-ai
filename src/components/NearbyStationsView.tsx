@@ -122,6 +122,8 @@ export function NearbyStationsView({
               <button
                 key={st.id}
                 type="button"
+                aria-pressed={isSelected}
+                aria-label={`${st.name}: ${st.aqi} AQI (${deltaPositive ? `+${st.aqiDelta}` : st.aqiDelta} delta)`}
                 onClick={() => setSelectedStationId(st.id)}
                 className="absolute z-10 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center group cursor-pointer focus:outline-none touch-manipulation"
                 style={{ left: `${st.radarX}%`, top: `${st.radarY}%` }}

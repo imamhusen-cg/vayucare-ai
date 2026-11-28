@@ -30,6 +30,11 @@ const METRO_CITIES = [
   'kanpur',
 ];
 
+/**
+ * Maps numeric AQI to official CPCB IND-AQI scale categories.
+ * @param {number} aqi
+ * @returns {'Good' | 'Satisfactory' | 'Moderate' | 'Poor' | 'Very Poor' | 'Severe'}
+ */
 function getCPCBScaleCategory(aqi) {
   if (!Number.isFinite(aqi) || aqi === null) return 'Moderate';
   if (aqi <= 50) return 'Good';
@@ -40,6 +45,11 @@ function getCPCBScaleCategory(aqi) {
   return 'Severe';
 }
 
+/**
+ * Estimates PM2.5 (ug/m3) from official CPCB IND-AQI sub-index breakpoints.
+ * @param {number} aqi
+ * @returns {number}
+ */
 function aqiToCPCBPM25(aqi) {
   if (!Number.isFinite(aqi) || aqi <= 0) return 15;
   if (aqi <= 50) return Math.round(aqi * 0.6);
@@ -50,6 +60,13 @@ function aqiToCPCBPM25(aqi) {
   return Math.round(250 + (aqi - 400) * 1.3);
 }
 
+/**
+ * Preserves actual measured PM2.5/PM10 values and estimates missing ones with explicit flags.
+ * @param {number} aqi
+ * @param {number | null | undefined} rawPm25
+ * @param {number | null | undefined} rawPm10
+ * @returns {{ pm25: number, pm10: number, pm25Estimated: boolean, pm10Estimated: boolean }}
+ */
 function enforceParticulatePhysics(aqi, rawPm25, rawPm10) {
   const cpcbExpected = aqiToCPCBPM25(aqi);
   let pm25;
@@ -76,6 +93,11 @@ function enforceParticulatePhysics(aqi, rawPm25, rawPm10) {
   return { pm25, pm10, pm25Estimated, pm10Estimated };
 }
 
+/**
+ * Returns true if the given city has operational Metro rapid rail transit.
+ * @param {string | undefined} cityName
+ * @returns {boolean}
+ */
 function isMetroCity(cityName) {
   if (!cityName || typeof cityName !== 'string') return false;
   const name = cityName.toLowerCase().trim();

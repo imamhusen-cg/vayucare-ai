@@ -97,6 +97,10 @@ export function StationSearch({ activeCity, onSelectCity, onSelectStation }: Sta
         <input
           id="indian-station-search"
           type="text"
+          role="combobox"
+          aria-expanded={isDropdownOpen && (searchResults.length > 0 || !isSearching)}
+          aria-controls="station-search-listbox"
+          aria-autocomplete="list"
           value={searchQuery}
           onChange={(e) => {
             const val = e.target.value;
@@ -112,13 +116,24 @@ export function StationSearch({ activeCity, onSelectCity, onSelectStation }: Sta
           onFocus={() => {
             if (searchResults.length > 0) setIsDropdownOpen(true);
           }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              setIsDropdownOpen(false);
+            }
+          }}
           placeholder="Type city or locality (e.g. Kota, Kochi, Bandra, Dwarka)..."
           className="w-full bg-ink-850 border border-ink-100/[0.08] rounded-xl pl-9 pr-9 py-2 text-base sm:text-xs text-ink-100 placeholder-ink-500 focus:outline-none focus:ring-1 focus:ring-accent focus:border-accent transition-colors"
           autoComplete="off"
         />
-        <Search className="w-3.5 h-3.5 text-ink-500 absolute left-3 top-2.5 pointer-events-none" />
+        <Search
+          className="w-3.5 h-3.5 text-ink-500 absolute left-3 top-2.5 pointer-events-none"
+          aria-hidden="true"
+        />
         {isSearching ? (
-          <Loader2 className="w-3.5 h-3.5 text-ink-400 absolute right-3 top-2.5 animate-spin" />
+          <Loader2
+            className="w-3.5 h-3.5 text-ink-400 absolute right-3 top-2.5 animate-spin"
+            aria-hidden="true"
+          />
         ) : searchQuery ? (
           <button
             type="button"
@@ -130,14 +145,19 @@ export function StationSearch({ activeCity, onSelectCity, onSelectStation }: Sta
             className="absolute right-3 top-2.5 text-ink-500 hover:text-ink-200 p-0.5"
             aria-label="Clear search"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         ) : null}
       </div>
 
       {/* Autocomplete Results Dropdown */}
       {isDropdownOpen && searchResults.length > 0 && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 bg-ink-900 border border-ink-100/[0.1] rounded-xl shadow-panel z-50 max-h-72 overflow-y-auto divide-y divide-ink-100/[0.06]">
+        <div
+          id="station-search-listbox"
+          role="listbox"
+          aria-label="Verified CPCB monitoring stations"
+          className="absolute left-0 right-0 top-full mt-1.5 bg-ink-900 border border-ink-100/[0.1] rounded-xl shadow-panel z-50 max-h-72 overflow-y-auto divide-y divide-ink-100/[0.06]"
+        >
           <div className="px-3.5 py-2 bg-ink-950/80 text-[10px] font-medium text-ink-500 flex items-center justify-between">
             <span>Verified monitoring stations</span>
             <span className="font-mono">{searchResults.length} stations</span>
@@ -148,12 +168,17 @@ export function StationSearch({ activeCity, onSelectCity, onSelectStation }: Sta
               <button
                 key={station.uid}
                 type="button"
+                role="option"
+                aria-selected={false}
                 onClick={() => handleSelectStation(station)}
                 className="w-full text-left px-3.5 py-2.5 hover:bg-ink-800 flex items-center justify-between gap-3 transition-colors group"
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-medium text-ink-200 group-hover:text-ink-100 truncate flex items-center gap-1.5">
-                    <Navigation className="w-3.5 h-3.5 text-accent flex-shrink-0" />
+                    <Navigation
+                      className="w-3.5 h-3.5 text-accent flex-shrink-0"
+                      aria-hidden="true"
+                    />
                     {station.name}
                   </p>
                   <p className="text-[10px] text-ink-500 mt-0.5 font-mono">
@@ -178,28 +203,41 @@ export function StationSearch({ activeCity, onSelectCity, onSelectStation }: Sta
       )}
 
       {isDropdownOpen && searchQuery.length >= 2 && !isSearching && searchResults.length === 0 && (
-        <div className="absolute left-0 right-0 top-full mt-1.5 bg-ink-900 border border-ink-100/[0.08] rounded-xl p-3 text-xs text-ink-400 text-center shadow-panel z-50">
-          No matching stations found for "{searchQuery}". Try typing the district or nearby city.
+        <div
+          id="station-search-listbox"
+          role="status"
+          className="absolute left-0 right-0 top-full mt-1.5 bg-ink-900 border border-ink-100/[0.08] rounded-xl p-3 text-xs text-ink-400 text-center shadow-panel z-50"
+        >
+          No matching stations found for &quot;{searchQuery}&quot;. Try typing the district or
+          nearby city.
         </div>
       )}
 
       {/* Quick Indian City Chips */}
-      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+      <div
+        role="group"
+        aria-label="Quick select Indian cities"
+        className="flex flex-wrap items-center gap-1.5 pt-1"
+      >
         <span className="text-[11px] text-ink-500 mr-0.5 sm:mr-1">Quick select:</span>
-        {POPULAR_INDIAN_CITIES.map((c) => (
-          <button
-            key={c}
-            type="button"
-            onClick={() => onSelectCity(c)}
-            className={`text-xs px-2.5 py-1 rounded-md border transition-colors touch-manipulation min-h-[30px] flex items-center ${
-              activeCity.toLowerCase() === c.toLowerCase()
-                ? 'bg-ink-800 border-ink-100/[0.15] text-ink-100 font-medium shadow-subtle'
-                : 'bg-ink-850/60 border-ink-100/[0.06] text-ink-400 hover:text-ink-200 hover:bg-ink-800'
-            }`}
-          >
-            {c}
-          </button>
-        ))}
+        {POPULAR_INDIAN_CITIES.map((c) => {
+          const isActiveCity = activeCity.toLowerCase() === c.toLowerCase();
+          return (
+            <button
+              key={c}
+              type="button"
+              aria-pressed={isActiveCity}
+              onClick={() => onSelectCity(c)}
+              className={`text-xs px-2.5 py-1 rounded-md border transition-colors touch-manipulation min-h-[30px] flex items-center ${
+                isActiveCity
+                  ? 'bg-ink-800 border-ink-100/[0.15] text-ink-100 font-medium shadow-subtle'
+                  : 'bg-ink-850/60 border-ink-100/[0.06] text-ink-400 hover:text-ink-200 hover:bg-ink-800'
+              }`}
+            >
+              {c}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

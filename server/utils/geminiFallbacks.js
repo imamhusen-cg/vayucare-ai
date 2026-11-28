@@ -1,22 +1,55 @@
 // @ts-check
-const { getCPCBScaleCategory, enforceParticulatePhysics, isMetroCity } = require('./cpcb');
+const { getCPCBScaleCategory, isMetroCity } = require('./cpcb');
+const { getDynamicGuidance } = require('./guidanceDefaults');
 
+/**
+ * Checks whether a value is missing or shorter than a meaningful sentence.
+ * @param {unknown} val
+ * @returns {boolean}
+ */
 function isShortOrStub(val) {
   return typeof val !== 'string' || val.trim().length < 25;
 }
 
 /**
- * Enforces that every guidance card returns two concise, actionable sentences
- * rather than single-word stubs.
+ * Normalizes a non-empty string array, falling back cleanly if empty or invalid.
+ * @param {unknown} value
+ * @param {string[]} fallback
+ * @returns {string[]}
+ */
+function normalizeStringArray(value, fallback) {
+  if (!Array.isArray(value)) return fallback;
+  const cleaned = value.filter((item) => typeof item === 'string' && item.trim().length > 0);
+  return cleaned.length > 0 ? cleaned.map((s) => s.trim()) : fallback;
+}
+
+/**
+ * Validates and deeply backfills Gemini-returned guidance JSON against safe CPCB defaults
+ * so missing fields, malformed arrays, or one-word stubs can never crash UI tabs.
+ * @param {Record<string, any> | null | undefined} parsed
+ * @param {Record<string, any>} profile
+ * @param {Record<string, any>} aqiData
+ * @returns {Record<string, any>}
  */
 function ensureTwoSentencesGuidance(parsed, profile, aqiData) {
-  if (!parsed || typeof parsed !== 'object') return parsed;
+  const baseline = getDynamicGuidance(profile, aqiData).data;
+  if (!parsed || typeof parsed !== 'object') return baseline;
+
   const city = aqiData?.city || 'your area';
   const aqi = Number.isFinite(aqiData?.aqi) ? aqiData.aqi : 120;
   const isSevere = aqi > 200;
 
-  if (!parsed.indoorAQ) parsed.indoorAQ = {};
+  const rawSummary = parsed.summary && typeof parsed.summary === 'object' ? parsed.summary : {};
+  parsed.summary = {
+    alertLevel:
+      typeof rawSummary.alertLevel === 'string' && rawSummary.alertLevel.trim()
+        ? rawSummary.alertLevel
+        : baseline.summary.alertLevel,
+    headline: isShortOrStub(rawSummary.headline) ? baseline.summary.headline : rawSummary.headline,
+    mainRisk: isShortOrStub(rawSummary.mainRisk) ? baseline.summary.mainRisk : rawSummary.mainRisk,
+  };
 
+  if (!parsed.indoorAQ || typeof parsed.indoorAQ !== 'object') parsed.indoorAQ = {};
   if (
     isShortOrStub(parsed.indoorAQ.windowStrategy) ||
     /^(?:open|closed|partial|yes|no)\.?$/i.test(parsed.indoorAQ.windowStrategy.trim())
@@ -32,20 +65,52 @@ function ensureTwoSentencesGuidance(parsed, profile, aqiData) {
       : 'Since your home lacks a dedicated HEPA air purifier, wet-mop all hard floors twice daily to bind settled soot and prevent dust re-suspension. Place damp rolled towels at the base of exterior doors and avoid indoor incense or candle combustion completely.';
   }
 
-  if (!parsed.routinePlanner) parsed.routinePlanner = {};
+  parsed.indoorAQ.zeroCostTips = normalizeStringArray(
+    parsed.indoorAQ.zeroCostTips,
+    baseline.indoorAQ.zeroCostTips
+  );
+  parsed.indoorAQ.kitchenTips = normalizeStringArray(
+    parsed.indoorAQ.kitchenTips,
+    baseline.indoorAQ.kitchenTips
+  );
+  parsed.indoorAQ.plantSuggestions = normalizeStringArray(
+    parsed.indoorAQ.plantSuggestions,
+    baseline.indoorAQ.plantSuggestions
+  );
+
+  if (!parsed.routinePlanner || typeof parsed.routinePlanner !== 'object') {
+    parsed.routinePlanner = {};
+  }
+
+  /** @type {Record<'morning' | 'afternoon' | 'evening', string>} */
   const periodFallbacks = {
     morning: `Ground-level thermal inversion traps peak morning vehicular emissions close to street level in ${city}. Avoid outdoor cardio or balcony walks, and ensure an N95 mask is worn for any necessary morning transit.`,
     afternoon: `Midday solar warming expands the atmospheric boundary layer, resulting in the day's lowest particulate concentration in ${city}. This 12:00 PM – 4:00 PM window is your safest opportunity to batch outdoor errands, brief walks, or room ventilation.`,
     evening: `Sunset cool-down collapses the atmospheric mixing layer while evening commuter traffic surges across ${city}. Keep home windows shut tight, stay indoors, and run bedroom air filtration ahead of bedtime.`,
   };
 
-  for (const period of ['morning', 'afternoon', 'evening']) {
-    if (
-      parsed.routinePlanner[period] &&
-      isShortOrStub(parsed.routinePlanner[period].recommendation)
-    ) {
-      parsed.routinePlanner[period].recommendation = periodFallbacks[period];
-    }
+  for (const period of /** @type {const} */ (['morning', 'afternoon', 'evening'])) {
+    const baseWin = baseline.routinePlanner[period];
+    const currentWin =
+      parsed.routinePlanner[period] && typeof parsed.routinePlanner[period] === 'object'
+        ? parsed.routinePlanner[period]
+        : {};
+    parsed.routinePlanner[period] = {
+      timeWindow:
+        typeof currentWin.timeWindow === 'string' && currentWin.timeWindow.trim()
+          ? currentWin.timeWindow
+          : baseWin.timeWindow,
+      recommendation: isShortOrStub(currentWin.recommendation)
+        ? periodFallbacks[period]
+        : currentWin.recommendation,
+      actions: normalizeStringArray(currentWin.actions, baseWin.actions),
+      maskRequired:
+        typeof currentWin.maskRequired === 'boolean'
+          ? currentWin.maskRequired
+          : baseWin.maskRequired,
+      outdoorSafe:
+        typeof currentWin.outdoorSafe === 'boolean' ? currentWin.outdoorSafe : baseWin.outdoorSafe,
+    };
   }
 
   if (isShortOrStub(parsed.routinePlanner.commuteAdvice)) {
@@ -57,9 +122,67 @@ function ensureTwoSentencesGuidance(parsed, profile, aqiData) {
       'Batch all grocery purchases, pharmacy visits, and outdoor tasks into a single 35-minute errand run between 1:00 PM and 3:30 PM. Grouping errands during this midday trough substantially lowers cumulative PM2.5 airway exposure compared to fragmented trips.';
   }
 
+  if (
+    !Array.isArray(parsed.sustainableAlternatives) ||
+    parsed.sustainableAlternatives.length === 0
+  ) {
+    parsed.sustainableAlternatives = baseline.sustainableAlternatives;
+  } else {
+    parsed.sustainableAlternatives = parsed.sustainableAlternatives
+      .filter((alt) => alt && typeof alt === 'object' && typeof alt.action === 'string')
+      .map((alt, idx) => {
+        const fb = baseline.sustainableAlternatives[idx % baseline.sustainableAlternatives.length];
+        return {
+          action: alt.action.trim() || fb.action,
+          category: ['transport', 'indoor', 'lifestyle', 'diet'].includes(alt.category)
+            ? alt.category
+            : fb.category,
+          healthImpact: isShortOrStub(alt.healthImpact) ? fb.healthImpact : alt.healthImpact,
+          envImpact: isShortOrStub(alt.envImpact) ? fb.envImpact : alt.envImpact,
+          difficulty: ['easy', 'medium', 'hard'].includes(alt.difficulty)
+            ? alt.difficulty
+            : fb.difficulty,
+          urgency: ['today', 'this-week', 'long-term'].includes(alt.urgency)
+            ? alt.urgency
+            : fb.urgency,
+        };
+      });
+    if (parsed.sustainableAlternatives.length === 0) {
+      parsed.sustainableAlternatives = baseline.sustainableAlternatives;
+    }
+  }
+
+  const rawAlerts =
+    parsed.vulnerableGroupAlerts && typeof parsed.vulnerableGroupAlerts === 'object'
+      ? parsed.vulnerableGroupAlerts
+      : {};
+  parsed.vulnerableGroupAlerts = {
+    children: profile.hasKids
+      ? typeof rawAlerts.children === 'string' && rawAlerts.children.trim()
+        ? rawAlerts.children
+        : baseline.vulnerableGroupAlerts.children
+      : null,
+    seniors: profile.hasSenior
+      ? typeof rawAlerts.seniors === 'string' && rawAlerts.seniors.trim()
+        ? rawAlerts.seniors
+        : baseline.vulnerableGroupAlerts.seniors
+      : null,
+    respiratory: profile.hasRespiratoryIssues
+      ? typeof rawAlerts.respiratory === 'string' && rawAlerts.respiratory.trim()
+        ? rawAlerts.respiratory
+        : baseline.vulnerableGroupAlerts.respiratory
+      : null,
+  };
+
   return parsed;
 }
 
+/**
+ * Generates deterministic reasoning steps explaining telemetry inputs and household flags.
+ * @param {Record<string, any>} profile
+ * @param {Record<string, any>} aqiData
+ * @returns {string[]}
+ */
 function buildReasoningSteps(profile, aqiData) {
   const city = aqiData.city || 'Local station';
   const aqi = Number.isFinite(aqiData.aqi) ? aqiData.aqi : 100;
@@ -82,6 +205,12 @@ function buildReasoningSteps(profile, aqiData) {
   ];
 }
 
+/**
+ * Builds up to 3 contextual follow-up prompt chips based on city telemetry and household profile.
+ * @param {Record<string, any>} aqiData
+ * @param {Record<string, any>} profile
+ * @returns {string[]}
+ */
 function buildSuggestedFollowUps(aqiData, profile) {
   const city = aqiData?.city || 'Delhi';
   const aqi = Number.isFinite(aqiData?.aqi) ? aqiData.aqi : 140;
@@ -121,185 +250,14 @@ function buildSuggestedFollowUps(aqiData, profile) {
   return Array.from(new Set(followUps)).slice(0, 3);
 }
 
-function mapAqiToAlertLevel(aqi) {
-  if (aqi <= 50) return 'good';
-  if (aqi <= 100) return 'satisfactory';
-  if (aqi <= 200) return 'moderate';
-  if (aqi <= 300) return 'poor';
-  if (aqi <= 400) return 'veryPoor';
-  return 'severe';
-}
-
-function buildCommuteFallback(commuteMode, city, aqi, hasMetro) {
-  if (commuteMode === 'Two-Wheeler' || commuteMode === 'Auto/Open Transit') {
-    return hasMetro
-      ? `Riding open transport/two-wheeler in ${city} at AQI ${aqi} places you directly in street-level exhaust plumes. Switching to sealed Metro transit or carpooling with AC recirculation significantly cuts personal exposure.`
-      : `Riding open transport in ${city} at AQI ${aqi} exposes you directly to roadside exhaust. Opt for an enclosed AC electric/city bus or carpool with cabin air recirculation on.`;
-  }
-  if (commuteMode === 'Metro' || commuteMode === 'Metro/Public Transit') {
-    return hasMetro
-      ? `Public transit in ${city} via Metro reduces exposure compared to open road transit today. Wear an N95 mask on outdoor platforms.`
-      : `In ${city}, opt for enclosed AC city/electric buses with air filtration rather than open autos or two-wheelers.`;
-  }
-  if (commuteMode === 'Cycle') {
-    return `Strenuous cycling in ${city} at AQI ${aqi} sharply elevates your breathing rate and particulate inhalation. Postpone long cycling routes until air clears.`;
-  }
-  if (commuteMode === 'Work From Home') {
-    return 'Working from home eliminates roadside transit exposure completely today. Maintain clean indoor air.';
-  }
-  return 'For car commutes, keep windows closed and maintain cabin air on recirculation mode to meaningfully reduce ambient particulate intake.';
-}
-
-function getDynamicGuidance(profile, aqiData, note = '') {
-  const city = aqiData?.city || profile?.city || 'Your City';
-  const rawAqi = Number(aqiData?.aqi);
-  const aqi = Number.isFinite(rawAqi) ? rawAqi : 120;
-  const rawPm25 = aqiData?.pm25 != null ? Number(aqiData.pm25) : null;
-  const rawPm10 = aqiData?.pm10 != null ? Number(aqiData.pm10) : null;
-  const { pm25, pm10 } = enforceParticulatePhysics(aqi, rawPm25, rawPm10);
-  const whoRatio = Math.max(1, pm25 / 15).toFixed(1);
-  const hasMetro = isMetroCity(city);
-
-  const alertLevel = mapAqiToAlertLevel(aqi);
-  const cpcbCategory = getCPCBScaleCategory(aqi);
-  const isSevere = aqi > 200;
-  const commuteAdvice = buildCommuteFallback(profile.commuteMode, city, aqi, hasMetro);
-
-  return {
-    status: 'ok',
-    source: note || 'Local Telemetry Rules • Grounded in CPCB Data',
-    data: {
-      summary: {
-        alertLevel,
-        headline: `${city} Air Quality is currently ${cpcbCategory} (${aqi} AQI)`,
-        mainRisk: `PM2.5 is at ${pm25} μg/m³ (${whoRatio}× WHO 24h safe threshold). PM10 is ${pm10} μg/m³. ${
-          isSevere
-            ? 'High risk of acute lung irritation and smog-induced inflammation.'
-            : 'Moderate particulate level; sensitive family members should take precautions.'
-        }`,
-      },
-      routinePlanner: {
-        morning: {
-          timeWindow: '6:00 AM – 9:00 AM',
-          recommendation: isSevere
-            ? 'Dense morning thermal inversion traps pollutants. Cancel all outdoor running or cycling.'
-            : 'Morning air has moderate particulate concentration. Light outdoor walking is acceptable.',
-          actions: [
-            isSevere
-              ? 'Replace morning outdoor walk with indoor stretching or yoga'
-              : 'Perform morning exercises in a well-ventilated area',
-            isSevere
-              ? 'Wear an N95 mask if stepping out for school drops or essential errands'
-              : 'Hydrate with warm water and ginger tea',
-            'Keep main balcony doors closed until thermal smog disperses',
-          ],
-          maskRequired: isSevere,
-          outdoorSafe: !isSevere,
-        },
-        afternoon: {
-          timeWindow: '12:00 PM – 4:00 PM',
-          recommendation:
-            'Solar heating elevates boundary layer. This is the safest window for essential outdoor movement.',
-          actions: [
-            'Batch all groceries, deliveries, and outdoor errands into this midday window',
-            profile.commuteMode === 'Two-Wheeler' || profile.commuteMode === 'Auto/Open Transit'
-              ? 'Wear tight-fitting N95 mask while riding to prevent fine particulate inhalation'
-              : 'Keep vehicle cabin air recirculation ON',
-            'Brief 15-minute cross-ventilation is optimal during this window if outdoor AQI is under 150',
-          ],
-          maskRequired: aqi > 100,
-          outdoorSafe: aqi <= 150,
-        },
-        evening: {
-          timeWindow: '5:00 PM – 9:00 PM',
-          recommendation:
-            'Rush hour traffic emissions combine with cooling evening air, causing ground-level PM2.5 to spike.',
-          actions: [
-            profile.hasKids
-              ? 'Keep children indoors; schedule creative play or reading instead of park visits'
-              : 'Limit outdoor evening workouts',
-            profile.hasAirPurifier
-              ? 'Turn air purifier to High/Boost mode at sunset'
-              : 'Wet mop living spaces to trap settling dust particles',
-            'Ensure kitchen exhaust is running during dinner preparation',
-          ],
-          maskRequired: isSevere,
-          outdoorSafe: false,
-        },
-        commuteAdvice,
-        errandBundling:
-          'Combine grocery shopping and pharmacy runs into a single 30-minute block between 1:00 PM and 3:30 PM to minimize cumulative airway exposure.',
-      },
-      indoorAQ: {
-        windowStrategy: isSevere
-          ? 'Closed firmly throughout the day. Only open for 10 minutes between 1:30 PM – 2:30 PM if indoor air feels stale.'
-          : 'Can be opened for 30–45 minutes around 1:00 PM – 3:00 PM when atmospheric mixing height is at its peak.',
-        purifierAdvice: profile.hasAirPurifier
-          ? 'Run your HEPA purifier continuously on Auto in bedrooms. Increase to Turbo speed during cooking and after dusk.'
-          : 'No purifier equipped: Wet mop floors twice daily with a damp microfiber cloth to prevent particulate re-suspension.',
-        zeroCostTips: [
-          'Wet-mop hard floors twice daily to bind settled PM2.5 rather than dry sweeping which aerosolizes dust',
-          'Place damp towels rolled at the base of exterior doors facing main roads to block incoming draft',
-          'Avoid agarbatti (incense) and dhoop indoors today, which release high concentrations of fine soot and benzene',
-        ],
-        kitchenTips: [
-          'Always turn on the kitchen chimney or exhaust fan 1 minute before lighting the gas stove',
-          'Use lids on frying pans to trap oil droplets and volatile organic compounds',
-          'Cross-ventilate the kitchen toward the utility balcony rather than into living areas',
-        ],
-        plantSuggestions: [
-          'Snake Plant / Sansevieria (Botanical greenery & humidity comfort; note: mechanical HEPA filtration handles PM2.5)',
-          'Areca Palm (Gentle indoor humidity support alongside damp-mopping for particulate control)',
-          'Spider Plant (Low-maintenance indoor foliage to complement active ventilation hygiene)',
-        ],
-      },
-      sustainableAlternatives: [
-        {
-          action: hasMetro
-            ? `Switch ${profile.commuteMode} commute to Metro or shared electric bus`
-            : `Switch ${profile.commuteMode} commute to AC electric city bus or carpool with recirculation`,
-          category: 'transport',
-          healthImpact:
-            'Substantially lowers personal PM2.5 inhalation compared to open roadside transit during peak rush hour',
-          envImpact:
-            'Helps curb vehicle tailpipe CO2 and NOx emissions across shared urban corridors',
-          difficulty: 'easy',
-          urgency: 'today',
-        },
-        {
-          action: 'Shift outdoor cardio into 30-minute indoor bodyweight or yoga routine',
-          category: 'lifestyle',
-          healthImpact: `Avoids deep exercise-induced inhalation of ambient PM2.5 (${pm25} μg/m³) into lower airways`,
-          envImpact: 'Zero-emission lifestyle adaptation that reduces peak-hour road congestion',
-          difficulty: 'easy',
-          urgency: 'today',
-        },
-        {
-          action: 'Seal door and window perimeter gaps with weather-stripping foam',
-          category: 'indoor',
-          healthImpact:
-            'Significantly curbs overnight infiltration of outdoor smog into sleeping areas',
-          envImpact:
-            'Improves home thermal insulation and lowers auxiliary room heating energy demand',
-          difficulty: 'medium',
-          urgency: 'this-week',
-        },
-      ],
-      vulnerableGroupAlerts: {
-        children: profile.hasKids
-          ? 'Children breathe more air per kg of body weight (+25% lung exposure factor). Keep play indoors during peak hours and ensure school commute masks fit snugly.'
-          : null,
-        seniors: profile.hasSenior
-          ? 'Senior citizens with cardiovascular conditions should take prescribed inhalers/medications proactively and avoid morning balcony walks.'
-          : null,
-        respiratory: profile.hasRespiratoryIssues
-          ? `Asthma/COPD alert: Current PM2.5 level of ${pm25} μg/m³ can trigger airway hyper-reactivity. Keep emergency bronchodilators within arm's reach.`
-          : null,
-      },
-    },
-  };
-}
-
+/**
+ * Generates deterministic multi-turn Copilot reply grounded in telemetry and recent history.
+ * @param {string} question
+ * @param {Record<string, any>} _profile
+ * @param {Record<string, any>} aqiData
+ * @param {Array<{ role: string, text: string }>} [history]
+ * @returns {string}
+ */
 function getDynamicChatReply(question, _profile, aqiData, history = []) {
   const city = aqiData.city || 'your area';
   const aqi = Number.isFinite(aqiData.aqi) ? aqiData.aqi : 120;

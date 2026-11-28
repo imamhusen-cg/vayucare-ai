@@ -10,6 +10,7 @@ const compression = require('compression');
 const rateLimit = /** @type {unknown} */ (require('express-rate-limit'));
 const aqiRouter = require('./routes/aqi');
 const geminiRouter = require('./routes/gemini');
+const { redactSensitiveText } = require('./utils/waqiHelpers');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -65,9 +66,12 @@ app.use((req, res) => {
   res.status(404).json({ error: 'Not found' });
 });
 
-// Error handler
+// Error handler (returns 400 on malformed JSON bodies, redacts secrets on unexpected errors)
 app.use((err, _req, res, _next) => {
-  console.error(err.stack);
+  if (err && (err.type === 'entity.parse.failed' || err instanceof SyntaxError)) {
+    return res.status(400).json({ error: 'Invalid JSON request body' });
+  }
+  console.error('Unhandled server error:', redactSensitiveText(err?.message));
   res.status(500).json({ error: 'Internal server error' });
 });
 

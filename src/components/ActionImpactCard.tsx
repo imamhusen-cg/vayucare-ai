@@ -19,10 +19,10 @@ export function ActionImpactCard({ profile, aqiData, isLoading = false }: Action
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Sparkles className="w-3.5 h-3.5 text-accent flex-shrink-0" />
-          <h4 className="text-xs font-semibold text-ink-100 tracking-tight">
+          <Sparkles className="w-3.5 h-3.5 text-accent flex-shrink-0" aria-hidden="true" />
+          <h3 className="text-xs font-semibold text-ink-100 tracking-tight">
             Biggest moves for you today
-          </h4>
+          </h3>
         </div>
         <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-ink-850 border border-ink-100/[0.08] text-ink-400">
           Model estimate

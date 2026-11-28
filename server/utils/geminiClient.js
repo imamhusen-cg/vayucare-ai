@@ -1,6 +1,7 @@
 // @ts-check
 /** @type {import('axios').AxiosStatic} */
 const axios = /** @type {never} */ (require('axios'));
+const { redactSensitiveText } = require('./waqiHelpers');
 
 const GEMINI_MODELS = [
   process.env.GEMINI_MODEL,
@@ -67,7 +68,7 @@ async function callGemini(apiKey, contents, generationConfig = {}, maxTotalMs = 
         const status = err.response?.status;
         const errMsg = err.response?.data?.error?.message || err.message;
         console.warn(
-          `Gemini model ${model} (jsonMime=${withJsonMime}) failed (${status}): ${errMsg}`
+          `Gemini model ${model} (jsonMime=${withJsonMime}) failed (${status}): ${redactSensitiveText(errMsg)}`
         );
 
         if (errMsg && /API_KEY_INVALID|API key not valid|key.*invalid/i.test(errMsg)) {

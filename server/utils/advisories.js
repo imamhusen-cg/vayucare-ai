@@ -70,6 +70,14 @@ const ADVISORY_TEMPLATES = {
   },
 };
 
+/**
+ * Builds deterministic WhatsApp-formatted bulletins in English or Hindi for RWA, families, or schools.
+ * @param {Record<string, any>} profile
+ * @param {Record<string, any>} aqiData
+ * @param {'rwa' | 'family' | 'school'} [audience]
+ * @param {'en' | 'hi'} [language]
+ * @returns {string}
+ */
 function getDynamicAdvisory(profile, aqiData, audience = 'rwa', language = 'en') {
   const city = aqiData?.city || 'Our Area';
   const aqi = Number.isFinite(Number(aqiData?.aqi)) ? Number(aqiData.aqi) : 140;
