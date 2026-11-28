@@ -28,10 +28,16 @@ jobs:
       - name: Install Frontend Dependencies
         run: npm ci
 
+      - name: Run ESLint Static Analysis
+        run: npm run lint
+
+      - name: Verify Strict TypeScript Type Checking
+        run: npm run typecheck
+
       - name: Run Unit & Integration Test Suites with Coverage (Vitest)
         run: npm run test:coverage
 
-      - name: Verify TypeScript Type Checking & Production Build
+      - name: Verify Production Build
         run: npm run build
 
       - name: Install Server Dependencies & Run API Test Suite

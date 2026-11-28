@@ -144,7 +144,7 @@ export function calculateExposureMetrics(
       break;
     }
 
-    case 'Car with AC':
+    case 'Car with AC': {
       // Recirculated cabin air filter blocks ~68% of particulate
       const carCommuteDose = ambientPM25 * 0.32 * 0.50 * 2;
       const rawCarSaved = Math.max(0, baselineCommuteDose - carCommuteDose);
@@ -152,8 +152,9 @@ export function calculateExposureMetrics(
       commuteProtectionPct = Math.round((commuteSavingsUg / baselineUnprotectedDoseUg) * 100);
       commuteEfficiencyText = `Recirculated Cabin Filter (-68% cabin particulate • +${commuteProtectionPct}% shield)`;
       break;
+    }
 
-    case 'Metro':
+    case 'Metro': {
       // Sealed transit / AC coach (or AC city bus for non-metro cities)
       const metroCommuteDose = ambientPM25 * 0.42 * 0.65 * 2;
       const rawMetroSaved = Math.max(0, baselineCommuteDose - metroCommuteDose);
@@ -163,6 +164,7 @@ export function calculateExposureMetrics(
         ? `Sealed Metro Rail (-58% commuter particulate • +${commuteProtectionPct}% shield)`
         : `Enclosed AC City Bus (-55% particulate • +${commuteProtectionPct}% shield)`;
       break;
+    }
 
     case 'Work From Home':
       // 0 commute hours, 100% transit emission avoided
@@ -186,8 +188,8 @@ export function calculateExposureMetrics(
   const cigsSaved = Math.max(0, Number((cigsBefore - cigsAfter).toFixed(1)));
 
   // Risk categorization
-  let riskCategory: 'Low' | 'Moderate' | 'High' | 'Severe' = 'Moderate';
-  let riskBadgeClass = 'text-[#eab308] bg-[#eab308]/10 border-[#eab308]/25';
+  let riskCategory: 'Low' | 'Moderate' | 'High' | 'Severe';
+  let riskBadgeClass: string;
   if (totalProtectedDoseUg < 200) {
     riskCategory = 'Low';
     riskBadgeClass = 'text-[#4cc38a] bg-[#4cc38a]/10 border-[#4cc38a]/25';

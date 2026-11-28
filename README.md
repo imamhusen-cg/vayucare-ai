@@ -111,10 +111,13 @@ WAQI Live CPCB Ingestion     Google Gemini Flash (3.x/Latest) Deterministic Fall
 
 ## 🧪 Automated Testing & Coverage
 
-VayuCare AI includes **66 automated tests across 12 suites** (54 frontend Vitest + 12 backend `node:test`):
+VayuCare AI includes **74 automated tests across 15 suites** (62 frontend Vitest + 12 backend `node:test`), verified in CI alongside **ESLint** (`0` warnings/errors) and **strict TypeScript** (`tsc --noEmit`):
 
 ```bash
-# Run both Frontend & Backend suites
+# Run ESLint & strict TypeScript verification
+npm run lint && npm run typecheck
+
+# Run both Frontend & Backend test suites
 npm run test:all
 
 # Run Vitest with V8 code coverage report
@@ -128,6 +131,9 @@ npm run test:coverage
 | `src/utils/aqi.test.ts` | Vitest | **19** | CPCB breakpoints (all 6 categories), honest sensor pass-through vs missing estimation flags, tailwind classes, WHO 24h multiplier math, metro city registry. |
 | `src/utils/exposure.test.ts` | Vitest | **10** | Commute normalization, baseline dose, HEPA indoor savings, N95 fit shielding, 2-part mitigation %, vulnerability weights, cigarette equivalence. |
 | `src/utils/actionImpact.test.ts` | Vitest | **3** | Counterfactual Action Impact Ranker determinism, non-negative savings invariant, exclusion of adopted habits. |
+| `src/utils/diurnal.test.ts` | Vitest | **3** | 24-hour diurnal curve anchoring to current hour live AQI, verdicts, and SVG Bezier spline generation. |
+| `src/utils/stationRadar.test.ts` | Vitest | **2** | Spatial airshed pocket generation across Delhi, Mumbai, Bengaluru, and procedural Indian cities. |
+| `src/utils/storage.test.ts` | Vitest | **3** | LocalStorage profile persistence, corrupt-JSON recovery, SWR city AQI caching, and Copilot history caps. |
 | `src/utils/advisories.test.ts` | Vitest | **2** | WhatsApp RWA advisory generation in English and Hindi for family and community audiences. |
 | `src/constants/presets.test.ts` | Vitest | **2** | Completeness and validity of demo presets and Indian city registry. |
 | `src/hooks/useAnimatedNumber.test.ts` | Vitest | **4** | Initial render value, RAF easing interpolation, decimal rounding, reduced motion support. |

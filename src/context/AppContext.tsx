@@ -3,6 +3,14 @@ import type { AQIData, UserProfile, GuidanceData, ChatMessage } from '../types';
 import { fetchAQI, fetchStationByUid, fetchAQIByGeo } from '../services/aqiService';
 import { fetchGuidance } from '../services/geminiService';
 import { DEMO_PRESETS } from '../constants/presets';
+import {
+  loadSavedProfile,
+  persistProfile,
+  loadCachedAQI,
+  saveCachedAQI,
+  loadSavedChat,
+  persistChat,
+} from '../utils/storage';
 
 interface AppState {
   profile: UserProfile;
@@ -31,96 +39,6 @@ interface AppContextType extends AppState {
   setChatOpen: (open: boolean) => void;
 }
 
-const STORAGE_KEY = 'vayucare_profile';
-const AQI_CACHE_PREFIX = 'vayucare_aqi_cache_v1:';
-const CHAT_STORAGE_KEY = 'vayucare_chat_v1';
-
-const defaultProfile: UserProfile = {
-  city: 'Delhi',
-  hasKids: false,
-  hasSenior: false,
-  hasRespiratoryIssues: false,
-  commuteMode: 'Car',
-  hasAirPurifier: false,
-};
-
-function loadSavedProfile(): UserProfile {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return defaultProfile;
-    const parsed = JSON.parse(saved);
-    if (!parsed || typeof parsed !== 'object') return defaultProfile;
-    return {
-      city: typeof parsed.city === 'string' && parsed.city.trim() ? parsed.city : defaultProfile.city,
-      hasKids: Boolean(parsed.hasKids),
-      hasSenior: Boolean(parsed.hasSenior),
-      hasRespiratoryIssues: Boolean(parsed.hasRespiratoryIssues),
-      commuteMode: typeof parsed.commuteMode === 'string' && parsed.commuteMode ? parsed.commuteMode : defaultProfile.commuteMode,
-      hasAirPurifier: Boolean(parsed.hasAirPurifier),
-    };
-  } catch {
-    return defaultProfile;
-  }
-}
-
-function persistProfile(profile: UserProfile) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-  } catch {
-    // Ignore storage quota or private-mode restrictions
-  }
-}
-
-function loadCachedAQI(city: string): AQIData | null {
-  try {
-    const raw = localStorage.getItem(`${AQI_CACHE_PREFIX}${city.trim().toLowerCase()}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as AQIData;
-    if (!parsed || typeof parsed.aqi !== 'number') return null;
-    return {
-      ...parsed,
-      cachedAt: parsed.cachedAt || parsed.feedSyncedAt || parsed.lastUpdated,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function saveCachedAQI(city: string, data: AQIData) {
-  try {
-    const toStore: AQIData = { ...data, cachedAt: undefined };
-    localStorage.setItem(`${AQI_CACHE_PREFIX}${city.trim().toLowerCase()}`, JSON.stringify(toStore));
-  } catch {
-    // Ignore storage quota or private-mode restrictions
-  }
-}
-
-function loadSavedChat(): ChatMessage[] {
-  try {
-    const raw = localStorage.getItem(CHAT_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.slice(-20).map((m) => ({
-      id: String(m.id || ''),
-      role: m.role === 'user' ? 'user' : 'assistant',
-      text: String(m.text || ''),
-      timestamp: m.timestamp ? new Date(m.timestamp) : new Date(),
-      followUps: Array.isArray(m.followUps) ? m.followUps.slice(0, 3) : undefined,
-    }));
-  } catch {
-    return [];
-  }
-}
-
-function persistChat(messages: ChatMessage[]) {
-  try {
-    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages.slice(-20)));
-  } catch {
-    // Ignore storage quota or private-mode restrictions
-  }
-}
-
 function isAbortError(err: unknown): boolean {
   return err instanceof DOMException && err.name === 'AbortError';
 }
@@ -142,7 +60,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [chatOpen, setChatOpen] = useState(false);
 
   const profileRef = useRef(profile);
-  profileRef.current = profile;
+  const aqiDataRef = useRef(aqiData);
+
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
+
+  useEffect(() => {
+    aqiDataRef.current = aqiData;
+  }, [aqiData]);
 
   // Monotonic request IDs and AbortControllers prevent stale responses and race conditions
   const aqiReqIdRef = useRef(0);
@@ -364,9 +290,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Update AI guidance when non-city household/commute options change (only if city didn't also just change)
   useEffect(() => {
-    if (!aqiData || lastFetchedCityRef.current !== profile.city) return;
-    loadGuidance(profileRef.current, aqiData, true);
+    const currentAqi = aqiDataRef.current;
+    if (!currentAqi || lastFetchedCityRef.current !== profile.city) return;
+    loadGuidance(profileRef.current, currentAqi, true);
   }, [
+    profile.city,
     profile.hasKids,
     profile.hasSenior,
     profile.hasRespiratoryIssues,

@@ -1,139 +1,23 @@
 const express = require('express');
 const axios = require('axios');
+const { BoundedTTLCache } = require('../utils/cpcb');
 const {
-  getCPCBScaleCategory,
-  enforceParticulatePhysics,
-  BoundedTTLCache,
-} = require('../utils/cpcb');
+  sanitizeQuery,
+  isValidToken,
+  isIndianStation,
+  formatStationData,
+  getDemoFallbackData,
+} = require('../utils/waqiHelpers');
 
 const router = express.Router();
 
-const WAQI_BASE = 'https://api.waqi.info';
 const waqiClient = axios.create({
-  baseURL: WAQI_BASE,
+  baseURL: 'https://api.waqi.info',
   timeout: 8000,
 });
 
 // Cache live WAQI station & search responses for 3 minutes (CPCB updates hourly)
 const aqiCache = new BoundedTTLCache(120, 3 * 60 * 1000);
-
-const FOREIGN_SLUGS = [
-  'japan/', 'malaysia/', 'thailand/', 'china/', 'usa/', 'uk/', 'vietnam/',
-  'indonesia/', 'philippines/', 'taiwan/', 'korea/', 'australia/', 'canada/',
-  'singapore/', 'nepal/', 'pakistan/', 'bangladesh/', 'sri-lanka/'
-];
-
-const FOREIGN_NAMES = [
-  'japan', 'malaysia', 'thailand', 'kanagawa', 'kelantan', 'prefecture',
-  'hiratsuka', 'china', 'taiwan', 'bangkok', 'tokyo', 'kuala lumpur',
-  'vietnam', 'jakarta', 'manila', 'singapore'
-];
-
-function sanitizeQuery(str) {
-  if (!str || typeof str !== 'string') return '';
-  return str.replace(/[^a-zA-Z0-9\s,\-_]/g, '').trim().slice(0, 80);
-}
-
-function isValidToken(token) {
-  return Boolean(token && token !== 'your_waqi_token_here');
-}
-
-// Strict Indian station validator
-function isIndianStation(stationName, stationUrl, country) {
-  const name = (stationName || '').toLowerCase();
-  const url = (stationUrl || '').toLowerCase();
-  const c = (country || '').toUpperCase();
-
-  if (FOREIGN_SLUGS.some(slug => url.startsWith(slug))) return false;
-  if (FOREIGN_NAMES.some(term => name.includes(term))) return false;
-
-  if (c === 'IN') return true;
-  if (url.startsWith('india/') || url.includes('/india/')) return true;
-  if (name.endsWith(', india') || name.includes(', india') || name.includes(' india')) return true;
-
-  return false;
-}
-
-function formatStationData(data, defaultCity = 'Unknown') {
-  const aqi = typeof data.aqi === 'number' ? data.aqi : Number(data.aqi) || 0;
-  const iaqi = data.iaqi || {};
-  const getPol = (key) => iaqi[key]?.v ?? null;
-
-  const { pm25, pm10, pm25Estimated, pm10Estimated } = enforceParticulatePhysics(
-    aqi,
-    getPol('pm25'),
-    getPol('pm10')
-  );
-
-  let cityName = defaultCity;
-  let stationName = defaultCity;
-
-  if (data.city) {
-    if (typeof data.city === 'object') {
-      stationName = data.city.name || defaultCity;
-      const parts = stationName.split(',');
-      if (parts.length > 1) {
-        cityName = parts[parts.length - 2]?.trim() || defaultCity;
-      }
-    } else {
-      stationName = data.city;
-      cityName = data.city;
-    }
-  }
-
-  const stationTime = data.time?.iso || data.time?.s || new Date().toISOString();
-
-  return {
-    status: 'live',
-    city: cityName,
-    aqi,
-    pm25,
-    pm10,
-    pm25Estimated,
-    pm10Estimated,
-    stationUid: typeof data.idx === 'number' ? data.idx : undefined,
-    no2: getPol('no2'),
-    o3: getPol('o3'),
-    co: getPol('co'),
-    so2: getPol('so2'),
-    dominentPol: data.dominentpol || 'pm25',
-    stationName,
-    stationRecordedAt: stationTime,
-    lastUpdated: stationTime,
-    feedSyncedAt: new Date().toISOString(),
-    source: 'CPCB / State Pollution Control Board (India)',
-    aqiCategory: getCPCBScaleCategory(aqi),
-    isDemoData: false,
-  };
-}
-
-function getDemoFallbackData(city, reason = null) {
-  const aqi = 168;
-  const { pm25, pm10 } = enforceParticulatePhysics(aqi, null, null);
-  const now = new Date().toISOString();
-  return {
-    status: 'fallback',
-    city,
-    aqi,
-    pm25,
-    pm10,
-    pm25Estimated: true,
-    pm10Estimated: true,
-    no2: 45,
-    o3: 21,
-    co: 1.1,
-    so2: 14,
-    dominentPol: 'pm25',
-    stationName: `${city}, India (CPCB Regional Sensor)`,
-    stationRecordedAt: now,
-    lastUpdated: now,
-    feedSyncedAt: now,
-    source: reason ? `Fallback Mode (${reason})` : 'CPCB India Baseline',
-    aqiCategory: getCPCBScaleCategory(aqi),
-    isDemoData: true,
-    fallbackReason: reason,
-  };
-}
 
 // GET /api/aqi/geo?lat=:lat&lng=:lng — Fetch nearest monitoring station by GPS coordinates
 router.get('/geo', async (req, res) => {
@@ -161,10 +45,7 @@ router.get('/geo', async (req, res) => {
   if (cached) return res.json(cached);
 
   try {
-    const response = await waqiClient.get(`/feed/geo:${lat};${lng}/`, {
-      params: { token },
-    });
-
+    const response = await waqiClient.get(`/feed/geo:${lat};${lng}/`, { params: { token } });
     if (response.data?.status !== 'ok' || !response.data?.data) {
       throw new Error(response.data?.data || 'Failed to locate nearest air station');
     }
@@ -189,7 +70,7 @@ router.get('/search', async (req, res) => {
 
   if (!isValidToken(token)) {
     const sampleResults = [
-      { uid: 8182, name: `${q} Central, India`, aqi: 125, time: new Date().toISOString(), city: q }
+      { uid: 8182, name: `${q} Central, India`, aqi: 125, time: new Date().toISOString(), city: q },
     ];
     return res.json({ status: 'demo', data: sampleResults });
   }
@@ -200,11 +81,7 @@ router.get('/search', async (req, res) => {
   if (cached) return res.json(cached);
 
   try {
-    // Search strictly with the query keyword ONLY (DO NOT append 'India', which pulls in unrelated cities)
-    const response = await waqiClient.get('/search/', {
-      params: { keyword: q, token },
-    });
-
+    const response = await waqiClient.get('/search/', { params: { keyword: q, token } });
     const rawList = response.data?.data || [];
     const unique = [];
     const seenUids = new Set();
@@ -215,14 +92,8 @@ router.get('/search', async (req, res) => {
 
       const nameLower = s.station.name.toLowerCase();
       const urlLower = (s.station.url || '').toLowerCase();
-
-      if (!isIndianStation(s.station.name, s.station.url, s.station.country)) {
-        continue;
-      }
-
-      if (!nameLower.includes(queryLower) && !urlLower.includes(queryLower)) {
-        continue;
-      }
+      if (!isIndianStation(s.station.name, s.station.url, s.station.country)) continue;
+      if (!nameLower.includes(queryLower) && !urlLower.includes(queryLower)) continue;
 
       const aqiNum = Number(s.aqi);
       unique.push({
@@ -269,10 +140,7 @@ router.get('/station', async (req, res) => {
   if (cached) return res.json(cached);
 
   try {
-    const response = await waqiClient.get(`/feed/@${rawUid}/`, {
-      params: { token },
-    });
-
+    const response = await waqiClient.get(`/feed/@${rawUid}/`, { params: { token } });
     if (response.data?.status !== 'ok') {
       throw new Error(response.data?.data || 'Station feed error');
     }
@@ -293,7 +161,7 @@ router.get('/station', async (req, res) => {
   }
 });
 
-// GET /api/aqi/city?city=:city — Searches strictly for stations belonging to THAT specific city
+// GET /api/aqi/city?city=:city — Searches strictly for stations belonging to that specific city
 router.get('/city', async (req, res) => {
   const city = sanitizeQuery(req.query.city) || 'Delhi';
   const token = process.env.WAQI_API_TOKEN;
@@ -308,17 +176,16 @@ router.get('/city', async (req, res) => {
   if (cached) return res.json(cached);
 
   try {
-    const searchRes = await waqiClient.get('/search/', {
-      params: { keyword: city, token },
-    });
-
+    const searchRes = await waqiClient.get('/search/', { params: { keyword: city, token } });
     const rawList = searchRes.data?.data || [];
-    const cityMatchedStations = rawList.filter(s => {
+    const cityMatchedStations = rawList.filter((s) => {
       if (!s || !s.station) return false;
       const name = (s.station.name || '').toLowerCase();
       const url = (s.station.url || '').toLowerCase();
-      return isIndianStation(s.station.name, s.station.url, s.station.country) &&
-        (name.includes(cityLower) || url.includes(cityLower));
+      return (
+        isIndianStation(s.station.name, s.station.url, s.station.country) &&
+        (name.includes(cityLower) || url.includes(cityLower))
+      );
     });
 
     cityMatchedStations.sort((a, b) => {
@@ -329,12 +196,8 @@ router.get('/city', async (req, res) => {
     });
 
     const candidate = cityMatchedStations[0];
-
     if (candidate) {
-      const feedRes = await waqiClient.get(`/feed/@${candidate.uid}/`, {
-        params: { token },
-      });
-
+      const feedRes = await waqiClient.get(`/feed/@${candidate.uid}/`, { params: { token } });
       if (feedRes.data?.status === 'ok') {
         const payload = formatStationData(feedRes.data.data, city);
         aqiCache.set(cacheKey, payload);
@@ -342,10 +205,9 @@ router.get('/city', async (req, res) => {
       }
     }
 
-    const directRes = await waqiClient.get(`/feed/india/${encodeURIComponent(cityLower)}/`, {
-      params: { token },
-      timeout: 5000,
-    }).catch(() => null);
+    const directRes = await waqiClient
+      .get(`/feed/india/${encodeURIComponent(cityLower)}/`, { params: { token }, timeout: 5000 })
+      .catch(() => null);
 
     if (directRes?.data?.status === 'ok') {
       const payload = formatStationData(directRes.data.data, city);

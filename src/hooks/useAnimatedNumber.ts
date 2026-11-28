@@ -2,35 +2,40 @@ import { useState, useEffect, useRef } from 'react';
 
 /**
  * Smoothly animates numeric transitions over `duration` ms (default 350ms)
- * using an easeOutCubic curve and requestAnimationFrame.
+ * using an easeOutCubic curve and requestAnimationFrame, respecting
+ * prefers-reduced-motion accessibility preferences.
  */
 export function useAnimatedNumber(
   target: number,
   duration: number = 350,
   decimals: number = 0
 ): number {
-  const safeTarget = Number.isFinite(target) ? target : 0;
-  const [displayValue, setDisplayValue] = useState<number>(safeTarget);
-  const currentValRef = useRef<number>(safeTarget);
+  const initial = Number.isFinite(target) ? target : 0;
+  const [displayValue, setDisplayValue] = useState<number>(initial);
+  const [lastValidTarget, setLastValidTarget] = useState<number>(initial);
+  const currentValRef = useRef<number>(initial);
   const startTimeRef = useRef<number | null>(null);
   const animFrameRef = useRef<number | null>(null);
 
+  if (Number.isFinite(target) && target !== lastValidTarget) {
+    setLastValidTarget(target);
+  }
+
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const skipAnimation = duration <= 0 || prefersReducedMotion;
+
   useEffect(() => {
-    if (!Number.isFinite(target)) return;
+    currentValRef.current = displayValue;
+  }, [displayValue]);
+
+  useEffect(() => {
+    if (!Number.isFinite(target) || skipAnimation) return;
 
     const startVal = currentValRef.current;
     if (startVal === target) return;
-
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (duration <= 0 || prefersReducedMotion) {
-      currentValRef.current = target;
-      setDisplayValue(target);
-      return;
-    }
 
     startTimeRef.current = null;
     const factor = Math.pow(10, decimals);
@@ -52,11 +57,9 @@ export function useAnimatedNumber(
 
       if (progress < 1) {
         animFrameRef.current = requestAnimationFrame(animate);
-      } else {
-        if (currentValRef.current !== target) {
-          currentValRef.current = target;
-          setDisplayValue(target);
-        }
+      } else if (currentValRef.current !== target) {
+        currentValRef.current = target;
+        setDisplayValue(target);
       }
     };
 
@@ -68,7 +71,7 @@ export function useAnimatedNumber(
         animFrameRef.current = null;
       }
     };
-  }, [target, duration, decimals]);
+  }, [target, duration, decimals, skipAnimation]);
 
-  return displayValue;
+  return skipAnimation ? lastValidTarget : displayValue;
 }

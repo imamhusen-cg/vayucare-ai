@@ -59,7 +59,7 @@ function renderWhatsAppPreview(text: string) {
 
         const isBullet = trimmed.startsWith('•') || trimmed.startsWith('-');
         if (isBullet) {
-          const content = trimmed.replace(/^[•\-]\s*/, '');
+          const content = trimmed.replace(/^[•-]\s*/, '');
           return (
             <div key={idx} className="flex items-start gap-2 pl-0.5 text-ink-200">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 mt-1.5 flex-shrink-0" />

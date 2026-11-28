@@ -26,8 +26,6 @@ export function StationSearch({ activeCity, onSelectCity, onSelectStation }: Sta
   useEffect(() => {
     const trimmed = searchQuery.trim();
     if (!trimmed || trimmed.length < 2) {
-      setSearchResults([]);
-      setIsSearching(false);
       return;
     }
 
@@ -91,8 +89,15 @@ export function StationSearch({ activeCity, onSelectCity, onSelectStation }: Sta
           type="text"
           value={searchQuery}
           onChange={e => {
-            setSearchQuery(e.target.value);
-            setIsDropdownOpen(true);
+            const val = e.target.value;
+            setSearchQuery(val);
+            if (val.trim().length < 2) {
+              setSearchResults([]);
+              setIsSearching(false);
+              setIsDropdownOpen(false);
+            } else {
+              setIsDropdownOpen(true);
+            }
           }}
           onFocus={() => {
             if (searchResults.length > 0) setIsDropdownOpen(true);

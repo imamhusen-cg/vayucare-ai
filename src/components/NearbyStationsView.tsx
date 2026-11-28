@@ -1,261 +1,16 @@
 import { useState, useMemo } from 'react';
-import { 
-  Radio, MapPin, ArrowUpRight, ArrowDownRight, Compass, 
-  ExternalLink, Info 
+import {
+  Radio, MapPin, ArrowUpRight, ArrowDownRight, Compass,
+  ExternalLink, Info
 } from 'lucide-react';
 import { getAQIColor, getAQIBadgeClass, getCPCBScaleCategory } from '../utils/aqi';
-
-interface NearbyStation {
-  id: string;
-  name: string;
-  areaType: string;
-  distanceKm: number;
-  direction: string;
-  aqiDelta: number;
-  aqi: number;
-  category: string;
-  radarX: number; // percentage in radar 0-100
-  radarY: number; // percentage in radar 0-100
-  dominantPol: string;
-}
+import { getCityPockets } from '../utils/stationRadar';
 
 interface NearbyStationsViewProps {
   city: string;
   activeStationName: string;
   activeAQI: number;
   onSelectStation?: (name: string, aqi: number) => void;
-}
-
-// Pocket presets for key cities, procedural fallback for all other locations
-function getCityPockets(city: string, baseAQI: number): NearbyStation[] {
-  const normCity = city.toLowerCase();
-
-  if (normCity.includes('delhi')) {
-    return [
-      {
-        id: 'delhi-anand-vihar',
-        name: 'Anand Vihar',
-        areaType: 'Interstate Transit Corridor',
-        distanceKm: 4.8,
-        direction: 'East',
-        aqiDelta: +34,
-        aqi: Math.min(500, baseAQI + 34),
-        category: getCPCBScaleCategory(baseAQI + 34),
-        radarX: 80,
-        radarY: 35,
-        dominantPol: 'PM10 & PM2.5'
-      },
-      {
-        id: 'delhi-lodhi-road',
-        name: 'Lodhi Road',
-        areaType: 'Central Institutional Green',
-        distanceKm: 3.2,
-        direction: 'South',
-        aqiDelta: -22,
-        aqi: Math.max(20, baseAQI - 22),
-        category: getCPCBScaleCategory(baseAQI - 22),
-        radarX: 50,
-        radarY: 82,
-        dominantPol: 'PM2.5'
-      },
-      {
-        id: 'delhi-punjabi-bagh',
-        name: 'Punjabi Bagh',
-        areaType: 'Ring Road Arterial Hub',
-        distanceKm: 6.5,
-        direction: 'West',
-        aqiDelta: +18,
-        aqi: Math.min(500, baseAQI + 18),
-        category: getCPCBScaleCategory(baseAQI + 18),
-        radarX: 20,
-        radarY: 48,
-        dominantPol: 'NO2 & PM2.5'
-      },
-      {
-        id: 'delhi-igi-t3',
-        name: 'IGI Airport T3',
-        areaType: 'Aviation Open Airshed',
-        distanceKm: 9.1,
-        direction: 'South-West',
-        aqiDelta: -14,
-        aqi: Math.max(20, baseAQI - 14),
-        category: getCPCBScaleCategory(baseAQI - 14),
-        radarX: 25,
-        radarY: 75,
-        dominantPol: 'O3 & PM2.5'
-      }
-    ];
-  }
-
-  if (normCity.includes('mumbai')) {
-    return [
-      {
-        id: 'mumbai-bkc',
-        name: 'Bandra Kurla Complex',
-        areaType: 'Commercial Financial Center',
-        distanceKm: 3.8,
-        direction: 'North-East',
-        aqiDelta: +16,
-        aqi: Math.min(500, baseAQI + 16),
-        category: getCPCBScaleCategory(baseAQI + 16),
-        radarX: 75,
-        radarY: 30,
-        dominantPol: 'NO2 & PM2.5'
-      },
-      {
-        id: 'mumbai-colaba',
-        name: 'Colaba Coastal',
-        areaType: 'Marine Sea-Breeze Belt',
-        distanceKm: 7.2,
-        direction: 'South',
-        aqiDelta: -28,
-        aqi: Math.max(20, baseAQI - 28),
-        category: getCPCBScaleCategory(baseAQI - 28),
-        radarX: 48,
-        radarY: 88,
-        dominantPol: 'PM2.5'
-      },
-      {
-        id: 'mumbai-andheri',
-        name: 'Andheri East',
-        areaType: 'Metro Junction & Highway',
-        distanceKm: 5.4,
-        direction: 'North',
-        aqiDelta: +24,
-        aqi: Math.min(500, baseAQI + 24),
-        category: getCPCBScaleCategory(baseAQI + 24),
-        radarX: 52,
-        radarY: 15,
-        dominantPol: 'PM10 & PM2.5'
-      },
-      {
-        id: 'mumbai-worli',
-        name: 'Worli Sea Face',
-        areaType: 'Coastal Promenade',
-        distanceKm: 2.9,
-        direction: 'West',
-        aqiDelta: -12,
-        aqi: Math.max(20, baseAQI - 12),
-        category: getCPCBScaleCategory(baseAQI - 12),
-        radarX: 18,
-        radarY: 55,
-        dominantPol: 'PM2.5'
-      }
-    ];
-  }
-
-  if (normCity.includes('bengaluru') || normCity.includes('bangalore')) {
-    return [
-      {
-        id: 'blr-silk-board',
-        name: 'Silk Board Junction',
-        areaType: 'High Traffic Chokepoint',
-        distanceKm: 4.2,
-        direction: 'South-East',
-        aqiDelta: +38,
-        aqi: Math.min(500, baseAQI + 38),
-        category: getCPCBScaleCategory(baseAQI + 38),
-        radarX: 78,
-        radarY: 72,
-        dominantPol: 'NO2 & PM10'
-      },
-      {
-        id: 'blr-btm',
-        name: 'BTM Layout',
-        areaType: 'Residential Lake Pocket',
-        distanceKm: 2.6,
-        direction: 'South',
-        aqiDelta: -10,
-        aqi: Math.max(20, baseAQI - 10),
-        category: getCPCBScaleCategory(baseAQI - 10),
-        radarX: 45,
-        radarY: 75,
-        dominantPol: 'PM2.5'
-      },
-      {
-        id: 'blr-peenya',
-        name: 'Peenya Industrial Area',
-        areaType: 'Manufacturing Cluster',
-        distanceKm: 8.5,
-        direction: 'North-West',
-        aqiDelta: +28,
-        aqi: Math.min(500, baseAQI + 28),
-        category: getCPCBScaleCategory(baseAQI + 28),
-        radarX: 22,
-        radarY: 25,
-        dominantPol: 'PM10'
-      },
-      {
-        id: 'blr-cubbon',
-        name: 'Cubbon Park Area',
-        areaType: 'Canopy Urban Forest',
-        distanceKm: 3.1,
-        direction: 'North',
-        aqiDelta: -24,
-        aqi: Math.max(20, baseAQI - 24),
-        category: getCPCBScaleCategory(baseAQI - 24),
-        radarX: 52,
-        radarY: 22,
-        dominantPol: 'PM2.5'
-      }
-    ];
-  }
-
-  // Procedural generator for any other city
-  return [
-    {
-      id: `${normCity}-ring-road`,
-      name: `${city} Outer Ring Road`,
-      areaType: 'Freight & Arterial Corridor',
-      distanceKm: 4.5,
-      direction: 'East',
-      aqiDelta: +25,
-      aqi: Math.min(500, baseAQI + 25),
-      category: getCPCBScaleCategory(baseAQI + 25),
-      radarX: 82,
-      radarY: 45,
-      dominantPol: 'PM10 & NO2'
-    },
-    {
-      id: `${normCity}-civic-center`,
-      name: `${city} Central Plaza`,
-      areaType: 'Commercial Downtown Core',
-      distanceKm: 2.1,
-      direction: 'North',
-      aqiDelta: +12,
-      aqi: Math.min(500, baseAQI + 12),
-      category: getCPCBScaleCategory(baseAQI + 12),
-      radarX: 52,
-      radarY: 20,
-      dominantPol: 'PM2.5'
-    },
-    {
-      id: `${normCity}-green-belt`,
-      name: `${city} University Campus`,
-      areaType: 'Canopy Green Buffer',
-      distanceKm: 5.2,
-      direction: 'South-West',
-      aqiDelta: -19,
-      aqi: Math.max(20, baseAQI - 19),
-      category: getCPCBScaleCategory(baseAQI - 19),
-      radarX: 25,
-      radarY: 78,
-      dominantPol: 'PM2.5'
-    },
-    {
-      id: `${normCity}-industrial`,
-      name: `${city} Industrial Phase-1`,
-      areaType: 'Manufacturing & Warehousing',
-      distanceKm: 7.8,
-      direction: 'North-West',
-      aqiDelta: +36,
-      aqi: Math.min(500, baseAQI + 36),
-      category: getCPCBScaleCategory(baseAQI + 36),
-      radarX: 20,
-      radarY: 30,
-      dominantPol: 'PM10 & SO2'
-    }
-  ];
 }
 
 export function NearbyStationsView({
@@ -327,10 +82,10 @@ export function NearbyStationsView({
           <div className="absolute inset-y-0 left-1/2 w-px bg-ink-100/[0.06]" />
 
           {/* Compass labels */}
-          <span className="absolute top-1 left-1/2 -translate-x-1/2 text-[9px] font-mono text-ink-600">N</span>
-          <span className="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] font-mono text-ink-600">S</span>
-          <span className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-ink-600">W</span>
-          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-ink-600">E</span>
+          <span className="absolute top-1 left-1/2 -translate-x-1/2 text-[9px] font-mono text-ink-400">N</span>
+          <span className="absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] font-mono text-ink-400">S</span>
+          <span className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-ink-400">W</span>
+          <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] font-mono text-ink-400">E</span>
 
           {/* Central Active Station Beacon */}
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center pointer-events-none">
@@ -393,8 +148,17 @@ export function NearbyStationsView({
             return (
               <div
                 key={st.id}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isSelected}
                 onClick={() => setSelectedStationId(st.id)}
-                className={`surface-subcard p-3 rounded-xl transition-all cursor-pointer border ${
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedStationId(st.id);
+                  }
+                }}
+                className={`surface-subcard p-3 rounded-xl transition-all cursor-pointer border focus-visible:ring-2 focus-visible:ring-accent ${
                   isSelected
                     ? 'border-accent/50 bg-ink-800/90 shadow-panel'
                     : 'border-ink-100/[0.06] hover:border-ink-100/[0.14] hover:bg-ink-800/50'

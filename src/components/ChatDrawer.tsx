@@ -7,6 +7,7 @@ import { useApp } from '../context/AppContext';
 import { sendChatMessage } from '../services/geminiService';
 import { AdvisoryModal } from './AdvisoryModal';
 import { getAQIBadgeClass, getCPCBScaleCategory } from '../utils/aqi';
+import { renderCopilotMessage } from '../utils/markdown';
 import type { ChatMessage } from '../types';
 
 const SMART_PROMPT_CHIPS = [
@@ -15,75 +16,6 @@ const SMART_PROMPT_CHIPS = [
   { label: 'Commute exposure reduction', icon: Compass, query: 'How should I modify my commute today to reduce inhaled PM2.5?' },
   { label: 'Vulnerable & elder care', icon: HeartPulse, query: 'What precautions should seniors and respiratory patients take right now?' }
 ];
-
-function formatInlineCopilotMarkdown(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
-  return parts.map((part, i) => {
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return (
-        <strong key={i} className="font-semibold text-ink-100">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
-      return (
-        <strong key={i} className="font-semibold text-ink-100">
-          {part.slice(1, -1)}
-        </strong>
-      );
-    }
-    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
-      return (
-        <span key={i} className="font-mono text-[11px] px-1 py-0.5 rounded bg-ink-850 text-accent border border-ink-100/[0.08]">
-          {part.slice(1, -1)}
-        </span>
-      );
-    }
-    return part;
-  });
-}
-
-function renderCopilotMessage(text: string) {
-  if (!text) return null;
-  const lines = text.split('\n');
-
-  return (
-    <div className="space-y-2 font-sans text-xs leading-relaxed text-ink-200">
-      {lines.map((line, idx) => {
-        const trimmed = line.trim();
-        if (!trimmed) return <div key={idx} className="h-1" />;
-
-        // Detect markdown headings: ### Heading or **Heading:** or 1. **Heading**
-        if (trimmed.startsWith('###') || /^(?:\d+\.\s*)?\*\*[^*]+(?::\*\*|\*\*)/.test(trimmed)) {
-          const cleanHeading = trimmed.replace(/^###\s*/, '').replace(/^\d+\.\s*/, '');
-          return (
-            <div key={idx} className="font-semibold text-ink-100 text-xs tracking-tight text-accent pt-1.5 border-t border-ink-100/[0.06] first:border-0 first:pt-0">
-              {formatInlineCopilotMarkdown(cleanHeading)}
-            </div>
-          );
-        }
-
-        // Detect bullet points: • point or - point or * point
-        if (trimmed.startsWith('•') || trimmed.startsWith('-') || trimmed.startsWith('* ')) {
-          const content = trimmed.replace(/^[•\-*]\s*/, '');
-          return (
-            <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-accent mt-1.5 flex-shrink-0" />
-              <div className="flex-1">{formatInlineCopilotMarkdown(content)}</div>
-            </div>
-          );
-        }
-
-        return (
-          <div key={idx}>
-            {formatInlineCopilotMarkdown(trimmed)}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 export function ChatDrawer() {
   const { chatOpen, setChatOpen, chatMessages, addChatMessage, clearChat, profile, aqiData } = useApp();
@@ -95,6 +27,7 @@ export function ChatDrawer() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const msgCounterRef = useRef(0);
 
   // Auto-scroll to bottom of messages
   useEffect(() => {
@@ -134,11 +67,11 @@ export function ChatDrawer() {
     const text = rawText.trim();
     if (!text || !aqiData || isTyping) return;
 
-    const userMsg: ChatMessage = { 
-      id: `user-${Date.now()}`, 
-      role: 'user', 
-      text, 
-      timestamp: new Date() 
+    const userMsg: ChatMessage = {
+      id: `user-${++msgCounterRef.current}`,
+      role: 'user',
+      text,
+      timestamp: new Date(),
     };
     addChatMessage(userMsg);
     setInput('');
@@ -158,19 +91,19 @@ export function ChatDrawer() {
           `Exact hours to open windows in ${aqiData.city} today?`
         ];
 
-        addChatMessage({ 
-          id: `ai-${Date.now()}`, 
-          role: 'assistant', 
-          text: reply.trim(), 
+        addChatMessage({
+          id: `ai-${++msgCounterRef.current}`,
+          role: 'assistant',
+          text: reply.trim(),
           timestamp: new Date(),
-          followUps: followUps && followUps.length > 0 ? followUps : defaultFollowUps
+          followUps: followUps && followUps.length > 0 ? followUps : defaultFollowUps,
         });
       }
     } catch {
-      addChatMessage({ 
-        id: `ai-${Date.now()}`, 
-        role: 'assistant', 
-        text: 'Live connection delayed. Based on your current station reading, remember to wear an N95 mask outdoors and keep bedroom windows sealed during peak traffic hours.', 
+      addChatMessage({
+        id: `ai-${++msgCounterRef.current}`,
+        role: 'assistant',
+        text: 'Live connection delayed. Based on your current station reading, remember to wear an N95 mask outdoors and keep bedroom windows sealed during peak traffic hours.',
         timestamp: new Date(),
         followUps: [
           `When will air quality improve in ${aqiData.city}?`,

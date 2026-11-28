@@ -132,6 +132,6 @@ describe('AppContext state & request orchestration', () => {
 
     // Guidance is refreshed for initial mount and Kolkata preset
     expect(geminiService.fetchGuidance).toHaveBeenCalled();
-    expect((geminiService.fetchGuidance as any).mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(vi.mocked(geminiService.fetchGuidance).mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 });

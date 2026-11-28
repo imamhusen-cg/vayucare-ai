@@ -16,6 +16,13 @@ function AppContent() {
 
   return (
     <div className="min-h-screen bg-ink-950 text-ink-100 flex flex-col selection:bg-accent/20 selection:text-ink-100 overflow-x-hidden w-full">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-accent focus:text-ink-950 focus:font-semibold focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* Top Header */}
       <Header />
 
@@ -23,7 +30,7 @@ function AppContent() {
       <PresetBanner />
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6 overflow-x-hidden">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6 overflow-x-hidden focus:outline-none">
         {/* Real-time AQI and Profile Bar: Single-column on mobile (<768px), 2-col Bento on desktop (>=1024px) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 items-start">
           <AQIDashboard />

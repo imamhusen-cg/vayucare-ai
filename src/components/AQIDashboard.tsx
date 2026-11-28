@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AlertTriangle, Database, MapPin, Clock, Info, Activity, Radio } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { 
@@ -47,9 +47,15 @@ export function AQIDashboard() {
   const { aqiData, isLoadingAQI, aqiError, refreshAQI } = useApp();
   const [heroView, setHeroView] = useState<'telemetry' | 'nearby'>('telemetry');
 
-  // Rules of Hooks: Unconditionally declare hook at top level before any early returns
+  // Rules of Hooks: Unconditionally declare hooks at top level before any early returns
   const aqi = aqiData ? aqiData.aqi : 0;
   const animatedAQI = useAnimatedNumber(aqi, 350, 0);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 60000);
+    return () => clearInterval(id);
+  }, []);
 
   if (isLoadingAQI && !aqiData) return <AQISkeleton />;
 
@@ -77,7 +83,7 @@ export function AQIDashboard() {
 
   const whoMult = getWHOMultiplier(aqiData.pm25);
   const recordedTime = aqiData.stationRecordedAt || aqiData.lastUpdated;
-  const ageHours = (Date.now() - new Date(recordedTime).getTime()) / 3600000;
+  const ageHours = (nowMs - new Date(recordedTime).getTime()) / 3600000;
   const isStaleReading = Number.isFinite(ageHours) && ageHours >= 3;
   const cpcbCategory = getCPCBScaleCategory(aqi);
   const clampedPercent = Math.min(Math.max((aqi / 500) * 100, 1.5), 98.5);
@@ -221,14 +227,14 @@ export function AQIDashboard() {
                       IND-AQI
                     </span>
                   </div>
-                  <p className="text-xs text-ink-500 mt-0.5">National Air Quality Index (CPCB standard)</p>
+                  <p className="text-xs text-ink-400 mt-0.5">National Air Quality Index (CPCB standard)</p>
                 </div>
               </div>
 
               {whoMult && (
-                <p className="text-xs text-ink-400 mt-2.5 flex items-center gap-1.5">
+                <p className="text-xs text-ink-300 mt-2.5 flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
-                  <span>Fine particulate PM2.5 is <strong className="text-rose-300 font-medium">{whoMult}</strong> <span className="text-ink-500 font-mono text-[11px]">(WHO 24h guideline: 15 μg/m³)</span></span>
+                  <span>Fine particulate PM2.5 is <strong className="text-rose-300 font-medium">{whoMult}</strong> <span className="text-ink-400 font-mono text-[11px]">(WHO 24h guideline: 15 μg/m³)</span></span>
                 </p>
               )}
             </div>
@@ -313,8 +319,8 @@ export function AQIDashboard() {
             <DiurnalAQIChart currentAQI={aqi} />
 
             {/* Telemetry Cycle Note */}
-            <div className="flex items-center gap-1.5 text-[11px] text-ink-500 pt-1">
-              <Info className="w-3.5 h-3.5 flex-shrink-0 text-ink-500" />
+            <div className="flex items-center gap-1.5 text-[11px] text-ink-400 pt-1">
+              <Info className="w-3.5 h-3.5 flex-shrink-0 text-ink-400" />
               <span>CPCB broadcast cycle: sensors stream hourly averages. VayuCare syncs the latest available station packet.</span>
             </div>
           </>
