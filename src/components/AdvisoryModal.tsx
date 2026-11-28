@@ -136,7 +136,7 @@ export function AdvisoryModal({ isOpen, onClose }: AdvisoryModalProps) {
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-lg bg-ink-900 border-t sm:border border-ink-700 rounded-t-2xl sm:rounded-xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="animate-sheet-in w-full sm:max-w-lg bg-ink-900 border-t sm:border border-ink-700 rounded-t-2xl sm:rounded-xl overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-4 py-3 border-b border-ink-700 flex items-center justify-between gap-2 flex-shrink-0">

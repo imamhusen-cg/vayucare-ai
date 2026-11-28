@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { computeDiurnalData, buildSplinePaths } from '../utils/diurnal';
 import { DiurnalTooltip } from './diurnal/DiurnalTooltip';
 
@@ -102,7 +102,7 @@ export function DiurnalAQIChart({
   };
 
   const chartBody = (
-    <div className="space-y-2 pb-3" ref={chartContainerRef}>
+    <div className="space-y-2 pb-3 animate-expand-in" ref={chartContainerRef}>
       <p className="text-caption text-ink-400">
         Typical urban diurnal pattern anchored to current hour (not a weather forecast). Tap curve
         to inspect.
@@ -244,14 +244,13 @@ export function DiurnalAQIChart({
         type="button"
         onClick={() => setIsExpanded(!isExpanded)}
         aria-expanded={isExpanded}
-        className="w-full min-h-[44px] py-2 flex items-center justify-between text-left text-body font-medium text-ink-100 hover:text-accent-ink transition-colors"
+        className="pressable w-full min-h-[44px] py-2 flex items-center justify-between text-left text-body font-medium text-ink-100 hover:text-accent-ink"
       >
         <span>24-hour pattern</span>
-        {isExpanded ? (
-          <ChevronUp className="w-4 h-4 text-ink-400" aria-hidden="true" />
-        ) : (
-          <ChevronDown className="w-4 h-4 text-ink-400" aria-hidden="true" />
-        )}
+        <ChevronDown
+          className={`w-4 h-4 text-ink-400 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
       </button>
 
       {isExpanded && chartBody}

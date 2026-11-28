@@ -16,7 +16,7 @@ export function DiurnalTooltip({ activePoint, currentHour, svgWidth }: DiurnalTo
 
   return (
     <div
-      className={`absolute top-1.5 pointer-events-none z-10 max-w-[calc(100%-16px)] ${posClass}`}
+      className={`animate-expand-in absolute top-1.5 pointer-events-none z-10 max-w-[calc(100%-16px)] ${posClass}`}
       style={posStyle}
       role="status"
     >

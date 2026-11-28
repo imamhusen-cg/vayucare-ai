@@ -292,7 +292,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setAqiError(message);
           reject(new Error(message));
         },
-        { timeout: 12000, enableHighAccuracy: true }
+        { timeout: 8000, maximumAge: 30000, enableHighAccuracy: true }
       );
     });
   }, [loadGuidance, syncCityFromStation]);

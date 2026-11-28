@@ -42,7 +42,7 @@ export function AQIScaleBar({ aqi, category }: AQIScaleBarProps) {
         </div>
 
         <div
-          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-ink-100 border-2 border-ink-950"
+          className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-ink-100 border-2 border-ink-950 transition-[left] duration-500 ease-out"
           style={{ left: `${clampedPercent}%` }}
           aria-hidden="true"
         />

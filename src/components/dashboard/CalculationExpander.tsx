@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { calculateExposureMetrics } from '../../utils/exposure';
 import type { AQIData, UserProfile } from '../../types';
 
@@ -23,18 +23,17 @@ export function CalculationExpander({ aqiData, profile }: CalculationExpanderPro
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="w-full min-h-[44px] py-2 flex items-center justify-between text-left text-body font-medium text-ink-100 hover:text-accent-ink transition-colors"
+        className="pressable w-full min-h-[44px] py-2 flex items-center justify-between text-left text-body font-medium text-ink-100 hover:text-accent-ink"
       >
         <span>How is this calculated?</span>
-        {open ? (
-          <ChevronUp className="w-4 h-4 text-ink-400" aria-hidden="true" />
-        ) : (
-          <ChevronDown className="w-4 h-4 text-ink-400" aria-hidden="true" />
-        )}
+        <ChevronDown
+          className={`w-4 h-4 text-ink-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
       </button>
 
       {open && (
-        <div className="pb-4 pt-1">
+        <div className="pb-4 pt-1 animate-expand-in">
           <div className="surface-card space-y-2.5 text-caption text-ink-300">
             <div className="flex justify-between gap-3">
               <span className="text-ink-400">Baseline unprotected dose</span>

@@ -62,7 +62,7 @@ export function NearbyStationsView({
                 <button
                   type="button"
                   onClick={() => onSelectStation(st.name, st.aqi)}
-                  className="btn-secondary text-caption w-full justify-center"
+                  className="pressable animate-expand-in btn-secondary text-caption w-full justify-center"
                 >
                   Focus {st.name}
                 </button>

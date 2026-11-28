@@ -40,10 +40,16 @@ export function BottomNav({
               type="button"
               onClick={() => onSelect(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 text-caption font-medium transition-colors ${
+              className={`pressable relative min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 text-caption font-medium ${
                 isActive ? 'text-accent-ink bg-ink-850' : 'text-ink-400 hover:text-ink-200'
               }`}
             >
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0.5 w-6 h-0.5 rounded-full bg-accent-ink"
+                />
+              )}
               <Icon className="w-4 h-4" aria-hidden="true" />
               <span>{item.label}</span>
             </button>
@@ -55,7 +61,7 @@ export function BottomNav({
           onClick={onToggleChat}
           aria-expanded={chatOpen}
           aria-label={chatOpen ? 'Close copilot' : 'Open copilot'}
-          className={`min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 text-caption font-medium transition-colors ${
+          className={`pressable min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 text-caption font-medium ${
             chatOpen
               ? 'bg-accent text-white'
               : 'text-ink-200 hover:text-accent-ink border-l border-ink-700 rounded-l-none'

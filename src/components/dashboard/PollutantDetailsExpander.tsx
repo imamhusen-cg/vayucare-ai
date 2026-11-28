@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { formatPollutant } from '../../utils/aqi';
 import type { AQIData } from '../../types';
 
@@ -26,18 +26,17 @@ export function PollutantDetailsExpander({ aqiData }: PollutantDetailsExpanderPr
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="w-full min-h-[44px] py-2 flex items-center justify-between text-left text-body font-medium text-ink-100 hover:text-accent-ink transition-colors"
+        className="pressable w-full min-h-[44px] py-2 flex items-center justify-between text-left text-body font-medium text-ink-100 hover:text-accent-ink"
       >
         <span>Details</span>
-        {open ? (
-          <ChevronUp className="w-4 h-4 text-ink-400" aria-hidden="true" />
-        ) : (
-          <ChevronDown className="w-4 h-4 text-ink-400" aria-hidden="true" />
-        )}
+        <ChevronDown
+          className={`w-4 h-4 text-ink-400 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+          aria-hidden="true"
+        />
       </button>
 
       {open && (
-        <div className="pb-4 pt-1">
+        <div className="pb-4 pt-1 animate-expand-in">
           <div className="surface-card grid grid-cols-2 gap-4">
             {pollutants.map((item) => (
               <div key={item.label} className="space-y-0.5">

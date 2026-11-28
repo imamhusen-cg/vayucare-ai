@@ -11,6 +11,7 @@ export interface AQIData {
   dominentPol: string;
   stationName: string;
   stationUid?: number;
+  stationDistanceKm?: number;
   pm25Estimated?: boolean;
   pm10Estimated?: boolean;
   cachedAt?: string;

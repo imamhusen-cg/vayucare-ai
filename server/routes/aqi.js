@@ -27,6 +27,28 @@ const waqiClient = axios.create({
 // Cache live WAQI station & search responses for 5 minutes (CPCB updates hourly)
 const aqiCache = new BoundedTTLCache(120, 5 * 60 * 1000);
 
+/**
+ * Resolves the user's true city/town from GPS coordinates so nearby metro sensors don't overwrite local city names.
+ * @param {number} lat
+ * @param {number} lng
+ * @returns {Promise<string | undefined>}
+ */
+async function reverseGeocodeCity(lat, lng) {
+  try {
+    const geoRes = await axios.get('https://api.bigdatacloud.net/data/reverse-geocode-client', {
+      params: { latitude: lat, longitude: lng, localityLanguage: 'en' },
+      timeout: 2200,
+      httpsAgent: waqiAgent,
+    });
+    const d = geoRes.data;
+    if (!d || typeof d !== 'object') return undefined;
+    const raw = d.city || d.locality || d.principalSubdivision;
+    return typeof raw === 'string' && raw.trim() ? sanitizeQuery(raw) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // GET /api/aqi/geo?lat=:lat&lng=:lng — Fetch nearest monitoring station by GPS coordinates
 router.get('/geo', async (req, res) => {
   const lat = parseFloat(String(req.query.lat || ''));
@@ -50,17 +72,62 @@ router.get('/geo', async (req, res) => {
     return res.json(getDemoFallbackData('Current Location'));
   }
 
-  const cacheKey = `geo:${lat.toFixed(2)},${lng.toFixed(2)}`;
+  const cacheKey = `geo:${lat.toFixed(3)},${lng.toFixed(3)}`;
   const cached = aqiCache.get(cacheKey);
   if (cached) return res.json(cached);
 
   try {
-    const response = await waqiClient.get(`/feed/geo:${lat};${lng}/`, { params: { token } });
+    // Run WAQI geo feed and coordinate reverse-geocode in parallel so user's real city is preserved
+    const [geoFeedSettled, userCitySettled] = await Promise.allSettled([
+      waqiClient.get(`/feed/geo:${lat};${lng}/`, { params: { token } }),
+      reverseGeocodeCity(lat, lng),
+    ]);
+
+    if (geoFeedSettled.status !== 'fulfilled') {
+      throw geoFeedSettled.reason;
+    }
+
+    const response = geoFeedSettled.value;
     if (response.data?.status !== 'ok' || !response.data?.data) {
       throw new Error(response.data?.data || 'Failed to locate nearest air station');
     }
 
-    const payload = formatStationData(response.data.data);
+    let stationData = response.data.data;
+    const resolvedCity = userCitySettled.status === 'fulfilled' ? userCitySettled.value : undefined;
+
+    // If WAQI snapped to a different metro hub, check whether a physical station exists inside user's actual city
+    const snappedName = String(stationData.city?.name || '').toLowerCase();
+    if (resolvedCity && !snappedName.includes(resolvedCity.toLowerCase())) {
+      try {
+        const localSearch = await waqiClient.get('/search/', {
+          params: { keyword: resolvedCity, token },
+          timeout: 2500,
+        });
+        const matches = filterAndRankIndianStations(
+          localSearch.data?.data || [],
+          resolvedCity.toLowerCase(),
+          resolvedCity,
+          3
+        );
+        if (matches[0]) {
+          const localFeed = await waqiClient.get(`/feed/@${matches[0].uid}/`, {
+            params: { token },
+            timeout: 2500,
+          });
+          if (localFeed.data?.status === 'ok' && localFeed.data?.data) {
+            stationData = localFeed.data.data;
+          }
+        }
+      } catch {
+        // Keep nearest WAQI geo station while preserving user's resolved city label
+      }
+    }
+
+    const payload = formatStationData(stationData, resolvedCity || 'Unknown', {
+      userLat: lat,
+      userLng: lng,
+      resolvedCity,
+    });
     aqiCache.set(cacheKey, payload);
     res.json(payload);
   } catch (err) {

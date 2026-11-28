@@ -170,7 +170,7 @@ export function ChatDrawer() {
       />
 
       <aside
-        className="fixed inset-x-0 bottom-0 top-auto sm:top-0 sm:right-0 sm:left-auto w-full sm:w-[420px] h-[88vh] sm:h-full bg-ink-950 border-t sm:border-t-0 sm:border-l border-ink-700 z-50 flex flex-col rounded-t-2xl sm:rounded-none overflow-hidden"
+        className="animate-sheet-in fixed inset-x-0 bottom-0 top-auto sm:top-0 sm:right-0 sm:left-auto w-full sm:w-[420px] h-[88vh] sm:h-full bg-ink-950 border-t sm:border-t-0 sm:border-l border-ink-700 z-50 flex flex-col rounded-t-2xl sm:rounded-none overflow-hidden"
         role="dialog"
         aria-labelledby="copilot-drawer-title"
         aria-modal="true"

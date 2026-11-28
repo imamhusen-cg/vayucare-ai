@@ -115,9 +115,16 @@ export function AQIDashboard() {
       )}
 
       <div className="space-y-3">
-        <h2 id="aqi-telemetry-heading" className="text-body font-medium text-ink-300 break-words">
-          {aqiData.stationName || aqiData.city}
-        </h2>
+        <div>
+          <h2 id="aqi-telemetry-heading" className="text-body font-medium text-ink-300 break-words">
+            {aqiData.stationName || aqiData.city}
+          </h2>
+          {typeof aqiData.stationDistanceKm === 'number' && aqiData.stationDistanceKm >= 5 && (
+            <p className="text-caption text-ink-400">
+              Nearest CPCB station to {aqiData.city} · ~{aqiData.stationDistanceKm} km away
+            </p>
+          )}
+        </div>
 
         <div className="flex items-baseline gap-3 flex-wrap">
           <span className={`text-display font-semibold tabular-nums ${aqiBandClass}`}>

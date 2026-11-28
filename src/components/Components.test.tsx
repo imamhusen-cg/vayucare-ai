@@ -129,9 +129,12 @@ describe('Core UI Components', () => {
     });
   });
 
-  it('AQIDashboard renders clean Hero, single CPCB caption, resolves Satisfactory+WHO mixed message, and shows Retry on error', async () => {
+  it('AQIDashboard renders clean Hero, single CPCB caption, station distance when >=5km, resolves Satisfactory+WHO mixed message, and shows Retry on error', async () => {
     vi.mocked(aqiService.fetchAQI).mockResolvedValueOnce({
       ...mockAQI,
+      city: 'Tumakuru',
+      stationName: 'Peenya, Bengaluru, Karnataka, India',
+      stationDistanceKm: 54.8,
       aqi: 82,
       aqiCategory: 'Satisfactory',
       pm25: 50,
@@ -144,7 +147,8 @@ describe('Core UI Components', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Anand Vihar, Delhi')).toBeTruthy();
+      expect(screen.getByText('Peenya, Bengaluru, Karnataka, India')).toBeTruthy();
+      expect(screen.getByText('Nearest CPCB station to Tumakuru · ~54.8 km away')).toBeTruthy();
       expect(screen.getByText('Satisfactory')).toBeTruthy();
       expect(screen.getByText('Safe by Indian standard, above WHO guideline.')).toBeTruthy();
       expect(screen.getByText(/Updated .* · CPCB/)).toBeTruthy();

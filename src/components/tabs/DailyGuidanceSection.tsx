@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
+import { AlertTriangle, ChevronDown } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { GuidanceSkeleton } from './GuidanceSkeleton';
 import type { TimeWindow } from '../../types';
@@ -151,18 +151,17 @@ export function DailyGuidanceSection() {
           type="button"
           onClick={() => setCareOpen(!careOpen)}
           aria-expanded={careOpen}
-          className="w-full min-h-[44px] py-2 flex items-center justify-between text-left text-body font-medium text-ink-100 hover:text-accent-ink transition-colors"
+          className="pressable w-full min-h-[44px] py-2 flex items-center justify-between text-left text-body font-medium text-ink-100 hover:text-accent-ink"
         >
           <span>Indoor air &amp; longer-term swaps</span>
-          {careOpen ? (
-            <ChevronUp className="w-4 h-4 text-ink-400" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="w-4 h-4 text-ink-400" aria-hidden="true" />
-          )}
+          <ChevronDown
+            className={`w-4 h-4 text-ink-400 transition-transform duration-200 ${careOpen ? 'rotate-180' : ''}`}
+            aria-hidden="true"
+          />
         </button>
 
         {careOpen && (
-          <div className="pb-2 pt-1">
+          <div className="pb-2 pt-1 animate-expand-in">
             <div className="surface-card divide-y divide-ink-700 py-1 px-4 space-y-0">
               <div className="py-3 space-y-1">
                 <p className="text-body font-medium text-ink-100">Windows &amp; ventilation</p>

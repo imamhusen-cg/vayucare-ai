@@ -15,6 +15,8 @@ const {
   isIndianStation,
   filterAndRankIndianStations,
   sanitizeQuery,
+  extractCityFromStationName,
+  haversineKm,
   formatStationData,
 } = require('../utils/waqiHelpers');
 const {
@@ -80,6 +82,24 @@ describe('Server CPCB Utilities & Cache', () => {
     assert.equal(formatted.aqi, 185);
     assert.equal(formatted.stationUid, 8182);
     assert.ok(formatted.pm10 > formatted.pm25);
+
+    assert.equal(
+      extractCityFromStationName('BTM Layout, Bengaluru, Karnataka, India'),
+      'Bengaluru'
+    );
+    const geoStation = formatStationData(
+      {
+        aqi: 112,
+        idx: 11240,
+        city: { name: 'Peenya, Bengaluru, Karnataka, India', geo: [13.027, 77.494] },
+        iaqi: { pm25: { v: 64 } },
+      },
+      'Unknown',
+      { userLat: 13.339, userLng: 77.101, resolvedCity: 'Tumakuru' }
+    );
+    assert.equal(geoStation.city, 'Tumakuru');
+    assert.ok(geoStation.stationDistanceKm > 40);
+    assert.equal(haversineKm(13.0, 77.5, 13.0, 77.5), 0);
   });
 
   test('geminiClient and geminiPrompts validate keys, parse fenced JSON, and sanitize inputs', () => {

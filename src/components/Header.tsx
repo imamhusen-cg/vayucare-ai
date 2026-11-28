@@ -21,7 +21,7 @@ export function Header({ onOpenLocationSheet }: HeaderProps) {
             type="button"
             onClick={onOpenLocationSheet}
             aria-label={`Change location, current city ${profile.city}`}
-            className="min-h-[44px] px-3 rounded-lg bg-ink-850 hover:bg-ink-750 text-body text-ink-100 flex items-center gap-1.5 min-w-0 transition-colors"
+            className="pressable min-h-[44px] px-3 rounded-lg bg-ink-850 hover:bg-ink-750 text-body text-ink-100 flex items-center gap-1.5 min-w-0"
           >
             <MapPin className="w-3.5 h-3.5 text-accent-ink flex-shrink-0" aria-hidden="true" />
             <span className="truncate max-w-[120px] xs:max-w-[160px] text-caption font-medium">
@@ -34,7 +34,7 @@ export function Header({ onOpenLocationSheet }: HeaderProps) {
             type="button"
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="min-h-[44px] min-w-[44px] rounded-lg bg-ink-850 hover:bg-ink-750 text-ink-200 flex items-center justify-center transition-colors"
+            className="pressable min-h-[44px] min-w-[44px] rounded-lg bg-ink-850 hover:bg-ink-750 text-ink-200 flex items-center justify-center"
           >
             {theme === 'dark' ? (
               <Sun className="w-4 h-4" aria-hidden="true" />
@@ -48,9 +48,12 @@ export function Header({ onOpenLocationSheet }: HeaderProps) {
             onClick={() => refreshAQI(true)}
             disabled={isLoadingAQI}
             aria-label="Refresh telemetry data"
-            className="min-h-[44px] min-w-[44px] rounded-lg bg-ink-850 hover:bg-ink-750 text-ink-200 flex items-center justify-center transition-colors disabled:opacity-50"
+            className="pressable min-h-[44px] min-w-[44px] rounded-lg bg-ink-850 hover:bg-ink-750 text-ink-200 flex items-center justify-center disabled:opacity-50"
           >
-            <RefreshCw className="w-4 h-4" aria-hidden="true" />
+            <RefreshCw
+              className={`w-4 h-4 transition-transform ${isLoadingAQI ? 'animate-spin text-accent-ink' : ''}`}
+              aria-hidden="true"
+            />
           </button>
         </div>
       </div>

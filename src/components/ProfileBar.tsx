@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { LocateFixed, ChevronDown, ChevronUp } from 'lucide-react';
+import { LocateFixed, ChevronDown } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { isMetroCity } from '../utils/aqi';
 import { normalizeCommuteMode } from '../utils/exposure';
@@ -79,10 +79,13 @@ export function ProfileBar({ onClose }: ProfileBarProps) {
             onClose?.();
           }}
           disabled={isLocating || isLoadingAQI}
-          className="w-full btn-secondary text-caption gap-2 justify-center"
+          className="pressable w-full btn-secondary text-caption gap-2 justify-center"
         >
-          <LocateFixed className="w-4 h-4 text-accent-ink" aria-hidden="true" />
-          <span>{isLocating ? 'Detecting location...' : 'Use current location'}</span>
+          <LocateFixed
+            className={`w-4 h-4 text-accent-ink ${isLocating ? 'animate-pulse' : ''}`}
+            aria-hidden="true"
+          />
+          <span>{isLocating ? 'Detecting exact location...' : 'Use current location'}</span>
         </button>
       </div>
 
@@ -143,10 +146,14 @@ export function ProfileBar({ onClose }: ProfileBarProps) {
                 <span
                   aria-hidden="true"
                   className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center ${
-                    isActive ? 'bg-accent justify-end' : 'bg-ink-850 justify-start'
+                    isActive ? 'bg-accent' : 'bg-ink-850'
                   }`}
                 >
-                  <span className="w-5 h-5 rounded-full bg-white block" />
+                  <span
+                    className={`w-5 h-5 rounded-full bg-white block transition-transform duration-200 ${
+                      isActive ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
                 </span>
               </button>
             );
@@ -189,18 +196,17 @@ export function ProfileBar({ onClose }: ProfileBarProps) {
           type="button"
           onClick={() => setDemoOpen(!demoOpen)}
           aria-expanded={demoOpen}
-          className="w-full min-h-[44px] py-2 flex items-center justify-between text-left text-body font-medium text-ink-300 hover:text-ink-100"
+          className="pressable w-full min-h-[44px] py-2 flex items-center justify-between text-left text-body font-medium text-ink-300 hover:text-ink-100"
         >
           <span>Demo profiles</span>
-          {demoOpen ? (
-            <ChevronUp className="w-4 h-4 text-ink-400" aria-hidden="true" />
-          ) : (
-            <ChevronDown className="w-4 h-4 text-ink-400" aria-hidden="true" />
-          )}
+          <ChevronDown
+            className={`w-4 h-4 text-ink-400 transition-transform duration-200 ${demoOpen ? 'rotate-180' : ''}`}
+            aria-hidden="true"
+          />
         </button>
 
         {demoOpen && (
-          <div className="space-y-2 pt-2">
+          <div className="space-y-2 pt-2 animate-expand-in">
             {DEMO_PRESETS.map((preset) => {
               const p = preset.profile;
               const isSelected =

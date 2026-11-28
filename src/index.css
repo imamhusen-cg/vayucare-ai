@@ -127,6 +127,29 @@
     border-radius: 6px;
   }
 
+  .pressable {
+    transition:
+      transform 120ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease;
+  }
+  .pressable:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .animate-fade-in {
+    animation: vayuFadeIn 180ms ease-out;
+  }
+
+  .animate-sheet-in {
+    animation: vayuSheetIn 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  .animate-expand-in {
+    animation: vayuExpandIn 160ms ease-out;
+  }
+
   /* High-contrast accessible CPCB text colors when rendered on light backgrounds */
   html[data-theme='light'] .aqi-band-good {
     color: #15803d;
@@ -154,6 +177,37 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+@keyframes vayuFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vayuSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes vayuExpandIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

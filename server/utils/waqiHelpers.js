@@ -152,13 +152,88 @@ function filterAndRankIndianStations(rawList, queryLower, fallbackCity = '', lim
   return unique.slice(0, limit);
 }
 
+const INDIAN_STATES = new Set([
+  'andhra pradesh',
+  'arunachal pradesh',
+  'assam',
+  'bihar',
+  'chhattisgarh',
+  'goa',
+  'gujarat',
+  'haryana',
+  'himachal pradesh',
+  'jharkhand',
+  'karnataka',
+  'kerala',
+  'madhya pradesh',
+  'maharashtra',
+  'manipur',
+  'meghalaya',
+  'mizoram',
+  'nagaland',
+  'odisha',
+  'orissa',
+  'punjab',
+  'rajasthan',
+  'sikkim',
+  'tamil nadu',
+  'telangana',
+  'tripura',
+  'uttar pradesh',
+  'uttarakhand',
+  'west bengal',
+  'jammu and kashmir',
+  'ladakh',
+  'puducherry',
+  'chandigarh',
+  'india',
+]);
+
+/**
+ * Computes great-circle distance in km between two WGS84 coordinates.
+ * @param {number} lat1
+ * @param {number} lng1
+ * @param {number} lat2
+ * @param {number} lng2
+ * @returns {number}
+ */
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
+}
+
+/**
+ * Extracts city name from multi-part Indian WAQI station strings like "BTM, Bengaluru, Karnataka, India".
+ * @param {string} stationName
+ * @param {string} defaultCity
+ * @returns {string}
+ */
+function extractCityFromStationName(stationName, defaultCity = 'Unknown') {
+  const parts = String(stationName || '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    if (!INDIAN_STATES.has(parts[i].toLowerCase())) {
+      return parts[i];
+    }
+  }
+  return parts[0] || defaultCity;
+}
+
 /**
  * Formats a raw WAQI feed object into VayuCare's normalized telemetry contract.
  * @param {Record<string, any>} data
  * @param {string} [defaultCity]
+ * @param {{ userLat?: number, userLng?: number, resolvedCity?: string }} [geoContext]
  * @returns {Record<string, unknown>}
  */
-function formatStationData(data, defaultCity = 'Unknown') {
+function formatStationData(data, defaultCity = 'Unknown', geoContext = {}) {
   const aqi = typeof data.aqi === 'number' ? data.aqi : Number(data.aqi) || 0;
   const iaqi = data.iaqi || {};
   const getPol = (/** @type {string} */ key) => iaqi[key]?.v ?? null;
@@ -169,20 +244,39 @@ function formatStationData(data, defaultCity = 'Unknown') {
     getPol('pm10')
   );
 
-  let cityName = defaultCity;
+  let cityName = geoContext.resolvedCity || defaultCity;
   let stationName = defaultCity;
 
   if (data.city) {
     if (typeof data.city === 'object') {
       stationName = data.city.name || defaultCity;
-      const parts = stationName.split(',');
-      if (parts.length > 1) {
-        cityName = parts[parts.length - 2]?.trim() || defaultCity;
+      if (!geoContext.resolvedCity) {
+        cityName = extractCityFromStationName(stationName, defaultCity);
       }
     } else {
       stationName = data.city;
-      cityName = data.city;
+      if (!geoContext.resolvedCity) {
+        cityName = data.city;
+      }
     }
+  }
+
+  let stationDistanceKm;
+  const stationGeo = Array.isArray(data.city?.geo) ? data.city.geo : null;
+  if (
+    typeof geoContext.userLat === 'number' &&
+    typeof geoContext.userLng === 'number' &&
+    stationGeo &&
+    stationGeo.length >= 2 &&
+    Number.isFinite(Number(stationGeo[0])) &&
+    Number.isFinite(Number(stationGeo[1]))
+  ) {
+    stationDistanceKm = haversineKm(
+      geoContext.userLat,
+      geoContext.userLng,
+      Number(stationGeo[0]),
+      Number(stationGeo[1])
+    );
   }
 
   const stationTime = data.time?.iso || data.time?.s || new Date().toISOString();
@@ -196,6 +290,7 @@ function formatStationData(data, defaultCity = 'Unknown') {
     pm25Estimated,
     pm10Estimated,
     stationUid: typeof data.idx === 'number' ? data.idx : undefined,
+    ...(typeof stationDistanceKm === 'number' ? { stationDistanceKm } : {}),
     no2: getPol('no2'),
     o3: getPol('o3'),
     co: getPol('co'),
@@ -251,6 +346,8 @@ module.exports = {
   isValidToken,
   isIndianStation,
   filterAndRankIndianStations,
+  haversineKm,
+  extractCityFromStationName,
   formatStationData,
   getDemoFallbackData,
 };
