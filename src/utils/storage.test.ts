@@ -5,6 +5,8 @@ import {
   persistProfile,
   loadCachedAQI,
   saveCachedAQI,
+  loadCachedStation,
+  saveCachedStation,
   loadCachedGuidance,
   saveCachedGuidance,
   loadSavedChat,
@@ -123,5 +125,33 @@ describe('LocalStorage State Persistence Utilities', () => {
     const cached = loadCachedGuidance('delhi', defaultProfile);
     expect(cached?.cachedAqi).toBe(160);
     expect(cached?.data.summary.headline).toBe('Moderate');
+  });
+
+  it('stores and retrieves station telemetry by numeric station UID for 0ms loading', () => {
+    const sample: AQIData = {
+      status: 'live',
+      city: 'Bengaluru',
+      aqi: 95,
+      pm25: 42,
+      pm10: 78,
+      no2: 24,
+      o3: 15,
+      co: 0.8,
+      so2: 9,
+      dominentPol: 'pm25',
+      stationName: 'BTM Layout, Bengaluru',
+      stationUid: 8182,
+      lastUpdated: '2026-11-28T12:00:00.000Z',
+      source: 'CPCB',
+      aqiCategory: 'Satisfactory',
+      isDemoData: false,
+    };
+
+    saveCachedStation(8182, sample);
+    const cached = loadCachedStation(8182);
+    expect(cached).not.toBeNull();
+    expect(cached?.stationUid).toBe(8182);
+    expect(cached?.stationName).toBe('BTM Layout, Bengaluru');
+    expect(loadCachedStation(99999)).toBeNull();
   });
 });

@@ -98,6 +98,16 @@ export function AQIDashboard() {
 
   return (
     <section aria-labelledby="aqi-telemetry-heading" className="space-y-4">
+      {isLoadingAQI && aqiData && (
+        <div
+          role="progressbar"
+          aria-label="Updating live air quality telemetry"
+          className="h-0.5 w-full bg-ink-800 overflow-hidden rounded-full"
+        >
+          <div className="h-full bg-accent-ink animate-pulse w-full" />
+        </div>
+      )}
+
       {aqiError && (
         <div
           role="status"
@@ -119,11 +129,13 @@ export function AQIDashboard() {
           <h1 id="aqi-telemetry-heading" className="text-body font-medium text-ink-300 break-words">
             {aqiData.stationName || aqiData.city}
           </h1>
-          {typeof aqiData.stationDistanceKm === 'number' && aqiData.stationDistanceKm >= 5 && (
-            <p className="text-caption text-ink-400">
-              Nearest CPCB station to {aqiData.city} · ~{aqiData.stationDistanceKm} km away
-            </p>
-          )}
+          {typeof aqiData.stationDistanceKm === 'number' &&
+            (aqiData.stationDistanceKm >= 2 ||
+              !aqiData.stationName?.toLowerCase().includes(aqiData.city?.toLowerCase())) && (
+              <p className="text-caption text-ink-400">
+                Nearest CPCB station to {aqiData.city} · ~{aqiData.stationDistanceKm} km away
+              </p>
+            )}
         </div>
 
         <div className="flex items-baseline gap-3 flex-wrap">

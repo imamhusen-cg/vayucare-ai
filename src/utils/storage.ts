@@ -4,6 +4,7 @@ export type ThemeMode = 'dark' | 'light';
 
 const STORAGE_KEY = 'vayucare_profile';
 const AQI_CACHE_PREFIX = 'vayucare_aqi_cache_v1:';
+const STATION_CACHE_PREFIX = 'vayucare_station_cache_v1:';
 const GUIDANCE_CACHE_PREFIX = 'vayucare_guidance_cache_v1:';
 const CHAT_STORAGE_KEY = 'vayucare_chat_v1';
 const THEME_STORAGE_KEY = 'vayucare_theme';
@@ -172,6 +173,32 @@ export function saveCachedAQI(city: string, data: AQIData): void {
       `${AQI_CACHE_PREFIX}${city.trim().toLowerCase()}`,
       JSON.stringify(toStore)
     );
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
+
+/**
+ * Reads cached station telemetry by numeric station UID for 0ms station selection.
+ */
+export function loadCachedStation(uid: number): AQIData | null {
+  try {
+    const raw = localStorage.getItem(`${STATION_CACHE_PREFIX}${uid}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AQIData;
+    if (!parsed || typeof parsed.aqi !== 'number') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Saves station telemetry by numeric station UID into localStorage.
+ */
+export function saveCachedStation(uid: number, data: AQIData): void {
+  try {
+    localStorage.setItem(`${STATION_CACHE_PREFIX}${uid}`, JSON.stringify(data));
   } catch {
     // Ignore storage quota or private-mode restrictions
   }

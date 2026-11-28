@@ -18,6 +18,8 @@ import {
   saveCachedAQI,
   loadCachedGuidance,
   saveCachedGuidance,
+  loadCachedStation,
+  saveCachedStation,
   loadSavedChat,
   persistChat,
   loadSavedTheme,
@@ -63,8 +65,14 @@ const AppContext = createContext<AppContextType | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfileState] = useState<UserProfile>(loadSavedProfile);
-  const [aqiData, setAqiData] = useState<AQIData | null>(null);
-  const [guidanceData, setGuidanceData] = useState<GuidanceData | null>(null);
+  const [aqiData, setAqiData] = useState<AQIData | null>(() => {
+    const p = loadSavedProfile();
+    return loadCachedAQI(p.city);
+  });
+  const [guidanceData, setGuidanceData] = useState<GuidanceData | null>(() => {
+    const p = loadSavedProfile();
+    return loadCachedGuidance(p.city, p)?.data ?? null;
+  });
   const [guidanceSource, setGuidanceSource] = useState('');
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(loadSavedChat);
   const [isLoadingAQI, setIsLoadingAQI] = useState(false);
@@ -221,6 +229,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       aqiAbortRef.current = controller;
       const reqId = ++aqiReqIdRef.current;
 
+      const cachedStation = loadCachedStation(uid);
+      if (cachedStation) {
+        setAqiData(cachedStation);
+        syncCityFromStation(stationCity || cachedStation.city);
+      }
+
       setIsLoadingAQI(true);
       setAqiError(null);
 
@@ -228,6 +242,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const data = await fetchStationByUid(uid, controller.signal);
         if (reqId !== aqiReqIdRef.current) return;
 
+        saveCachedStation(uid, data);
         setAqiData(data);
         const nextProfile = syncCityFromStation(stationCity || data.city);
         await loadGuidance(nextProfile, data);
@@ -269,6 +284,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               return;
             }
 
+            if (!data) throw new Error('Could not fetch air quality for your location.');
+
+            saveCachedAQI(data.city, data);
             setAqiData(data);
             const nextProfile = syncCityFromStation(data.city);
             await loadGuidance(nextProfile, data);
@@ -299,7 +317,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setAqiError(message);
           reject(new Error(message));
         },
-        { timeout: 8000, maximumAge: 30000, enableHighAccuracy: true }
+        { timeout: 8000, maximumAge: 60000, enableHighAccuracy: true }
       );
     });
   }, [loadGuidance, syncCityFromStation]);
