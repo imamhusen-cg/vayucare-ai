@@ -35,9 +35,9 @@ export function ActionImpactCard({ profile, aqiData, isLoading = false }: Action
       aria-labelledby="biggest-moves-heading"
       className="pt-5 border-t border-ink-700 space-y-3"
     >
-      <h3 id="biggest-moves-heading" className="text-body font-semibold text-ink-100">
+      <h2 id="biggest-moves-heading" className="text-body font-semibold text-ink-100">
         Biggest moves for you today
-      </h3>
+      </h2>
 
       {isLoading ? (
         <div className="space-y-2.5" aria-busy="true">

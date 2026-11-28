@@ -93,9 +93,9 @@ export function DailyGuidanceSection() {
     >
       <div className="space-y-1">
         <div className="flex items-baseline justify-between gap-2">
-          <h3 id="daily-guidance-heading" className="text-body font-semibold text-ink-100">
+          <h2 id="daily-guidance-heading" className="text-body font-semibold text-ink-100">
             Daily routine
-          </h3>
+          </h2>
           {isLoadingGuidance && <span className="text-caption text-ink-400">Updating...</span>}
         </div>
         <p className="text-caption text-ink-400">{guidanceData.summary.headline}</p>

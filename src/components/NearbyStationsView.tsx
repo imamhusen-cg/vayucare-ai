@@ -27,7 +27,7 @@ export function NearbyStationsView({
       className="space-y-3 pt-4 border-t border-ink-700"
     >
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-body font-semibold text-ink-100">Nearby areas</h3>
+        <h2 className="text-body font-semibold text-ink-100">Nearby areas</h2>
         <span className="text-caption text-ink-400 truncate max-w-[180px]">
           vs {activeStationName}
         </span>

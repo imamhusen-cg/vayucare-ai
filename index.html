@@ -2,20 +2,147 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="VayuCare AI — GenAI-powered Urban Air Quality Assistant for Indian families" />
+    <title>VayuCare AI — Live India AQI Monitoring, PM2.5 &amp; Health Guide</title>
+    <meta
+      name="description"
+      content="Check live CPCB IND-AQI, PM2.5, PM10, NO2, and O3 pollution levels by Indian city. Get family health guidance, indoor air tips, and daily exposure insights."
+    />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <link rel="canonical" href="https://vayucare-ai.vercel.app/" />
     <meta name="theme-color" content="#0369a1" />
-    <title>VayuCare AI — Urban Atmospheric Health Intelligence</title>
-    <script>
-      try {
-        var t = localStorage.getItem('vayucare_theme');
-        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
-      } catch (e) {}
+
+    <!-- Icons & Web App Manifest -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="VayuCare AI" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:url" content="https://vayucare-ai.vercel.app/" />
+    <meta property="og:title" content="VayuCare AI — Live India AQI Monitoring, PM2.5 &amp; Health Guide" />
+    <meta
+      property="og:description"
+      content="Live CPCB IND-AQI, PM2.5, and air pollution levels by Indian city with family health precautions and indoor air protection steps."
+    />
+    <meta property="og:image" content="https://vayucare-ai.vercel.app/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="VayuCare AI live India AQI monitoring and CPCB air quality scale preview"
+    />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="VayuCare AI — Live India AQI Monitoring, PM2.5 &amp; Health Guide"
+    />
+    <meta
+      name="twitter:description"
+      content="Check live CPCB IND-AQI, PM2.5, PM10, NO2, and O3 pollution levels across Indian cities with practical family health precautions."
+    />
+    <meta name="twitter:image" content="https://vayucare-ai.vercel.app/og-image.png" />
+    <meta name="twitter:image:alt" content="VayuCare AI live India AQI and PM2.5 monitor" />
+
+    <!-- Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://vayucare-ai.vercel.app/#organization",
+            "name": "VayuCare AI",
+            "url": "https://vayucare-ai.vercel.app/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://vayucare-ai.vercel.app/icon-512.png",
+              "width": 512,
+              "height": 512
+            },
+            "description": "Air quality monitoring and personalized daily exposure guidance grounded in CPCB IND-AQI telemetry for Indian households."
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://vayucare-ai.vercel.app/#website",
+            "url": "https://vayucare-ai.vercel.app/",
+            "name": "VayuCare AI",
+            "inLanguage": "en",
+            "publisher": { "@id": "https://vayucare-ai.vercel.app/#organization" },
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "https://vayucare-ai.vercel.app/?city={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://vayucare-ai.vercel.app/#webapp",
+            "name": "VayuCare AI — Live India AQI & Health Assistant",
+            "url": "https://vayucare-ai.vercel.app/",
+            "applicationCategory": "HealthApplication",
+            "operatingSystem": "Web",
+            "inLanguage": "en",
+            "isAccessibleForFree": true,
+            "featureList": [
+              "Live CPCB IND-AQI monitoring across Indian cities",
+              "PM2.5, PM10, NO2, and O3 pollutant tracking in micrograms per cubic meter",
+              "Personalized household exposure and HEPA or commute mitigation prioritization",
+              "24-hour diurnal air quality pattern and bilingual community advisories"
+            ],
+            "provider": { "@id": "https://vayucare-ai.vercel.app/#organization" }
+          }
+        ]
+      }
     </script>
+
+    <script src="/theme-init.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main>
+        <h1>VayuCare AI — Live India Air Quality (AQI) &amp; PM2.5 Monitor</h1>
+        <p>
+          Track live air quality, CPCB IND-AQI, and key pollutant concentrations (PM2.5, PM10, NO2,
+          and O3 in µg/m³) across Indian cities with practical daily exposure precautions for
+          children, senior residents, and commuters.
+        </p>
+        <section>
+          <h2>Official CPCB IND-AQI Categories &amp; Health Guide</h2>
+          <ul>
+            <li>Good (0–50): Minimal respiratory impact for most people.</li>
+            <li>Satisfactory (51–100): Minor discomfort to sensitive individuals. Note that readings may still exceed the WHO 24-hour PM2.5 guideline (15 µg/m³).</li>
+            <li>Moderate (101–200): Breathing discomfort for people with asthma, lung, or heart conditions.</li>
+            <li>Poor (201–300): Breathing discomfort on prolonged exposure; prefer enclosed transit and limit outdoor exercise.</li>
+            <li>Very Poor (301–400): Respiratory illness risk on prolonged exposure; keep windows shut during peak hours and use a fitted N95 mask outdoors.</li>
+            <li>Severe (401–500): High risk even for healthy adults; stay indoors and use HEPA filtration where available.</li>
+          </ul>
+        </section>
+        <section>
+          <h2>Check Air Quality by Indian City</h2>
+          <p>
+            <a href="/?city=Delhi">Delhi AQI</a> ·
+            <a href="/?city=Mumbai">Mumbai AQI</a> ·
+            <a href="/?city=Bengaluru">Bengaluru AQI</a> ·
+            <a href="/?city=Chennai">Chennai AQI</a> ·
+            <a href="/?city=Kolkata">Kolkata AQI</a> ·
+            <a href="/?city=Hyderabad">Hyderabad AQI</a> ·
+            <a href="/?city=Pune">Pune AQI</a> ·
+            <a href="/?city=Ahmedabad">Ahmedabad AQI</a> ·
+            <a href="/?city=Jaipur">Jaipur AQI</a>
+          </p>
+        </section>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, lazy, Suspense } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
@@ -6,13 +6,21 @@ import { AQIDashboard } from './components/AQIDashboard';
 import { ActionImpactCard } from './components/ActionImpactCard';
 import { PollutantDetailsExpander } from './components/dashboard/PollutantDetailsExpander';
 import { CalculationExpander } from './components/dashboard/CalculationExpander';
+import { AQIGuideExpander } from './components/dashboard/AQIGuideExpander';
 import { DiurnalAQIChart } from './components/DiurnalAQIChart';
 import { DailyGuidanceSection } from './components/tabs/DailyGuidanceSection';
-import { NearbyStationsView } from './components/NearbyStationsView';
 import { ProfileBar } from './components/ProfileBar';
-import { ProfileSheet } from './components/ProfileSheet';
 import { BottomNav, type NavTab } from './components/navigation/BottomNav';
-import { ChatDrawer } from './components/ChatDrawer';
+
+const NearbyStationsView = lazy(() =>
+  import('./components/NearbyStationsView').then((m) => ({ default: m.NearbyStationsView }))
+);
+const ProfileSheet = lazy(() =>
+  import('./components/ProfileSheet').then((m) => ({ default: m.ProfileSheet }))
+);
+const ChatDrawer = lazy(() =>
+  import('./components/ChatDrawer').then((m) => ({ default: m.ChatDrawer }))
+);
 
 function AppContent() {
   const { profile, aqiData, isLoadingAQI, chatOpen, setChatOpen } = useApp();
@@ -36,8 +44,6 @@ function AppContent() {
         tabIndex={-1}
         className="flex-1 max-w-2xl w-full mx-auto px-4 pt-5 pb-28 space-y-6 focus:outline-none"
       >
-        <h1 className="sr-only">VayuCare AI — Urban Air Quality Assistant</h1>
-
         {activeView === 'today' && (
           <>
             <AQIDashboard />
@@ -52,15 +58,16 @@ function AppContent() {
               <DiurnalAQIChart currentAQI={aqiData.aqi} defaultOpen={false} collapsible={true} />
             )}
             <CalculationExpander aqiData={aqiData} profile={profile} />
+            <AQIGuideExpander />
           </>
         )}
 
         {activeView === 'forecast' && (
           <div className="space-y-5">
             <div className="space-y-1">
-              <h2 className="text-body font-semibold text-ink-100">
+              <h1 className="text-body font-semibold text-ink-100">
                 24-hour pattern &amp; nearby areas
-              </h2>
+              </h1>
               <p className="text-caption text-ink-400">
                 {aqiData?.stationName || profile.city} · Anchored to current reading
               </p>
@@ -71,20 +78,22 @@ function AppContent() {
               collapsible={false}
             />
             {aqiData && (
-              <NearbyStationsView
-                city={aqiData.city}
-                activeStationName={aqiData.stationName}
-                activeAQI={aqiData.aqi}
-              />
+              <Suspense fallback={null}>
+                <NearbyStationsView
+                  city={aqiData.city}
+                  activeStationName={aqiData.stationName}
+                  activeAQI={aqiData.aqi}
+                />
+              </Suspense>
             )}
           </div>
         )}
 
         {activeView === 'profile' && (
           <section aria-labelledby="profile-tab-heading" className="space-y-4">
-            <h2 id="profile-tab-heading" className="text-body font-semibold text-ink-100">
+            <h1 id="profile-tab-heading" className="text-body font-semibold text-ink-100">
               Location &amp; household profile
-            </h2>
+            </h1>
             <ProfileBar />
           </section>
         )}
@@ -116,8 +125,12 @@ function AppContent() {
         chatOpen={chatOpen}
         onToggleChat={() => setChatOpen(!chatOpen)}
       />
-      <ProfileSheet isOpen={locationSheetOpen} onClose={() => setLocationSheetOpen(false)} />
-      <ChatDrawer />
+      <Suspense fallback={null}>
+        {locationSheetOpen && (
+          <ProfileSheet isOpen={locationSheetOpen} onClose={() => setLocationSheetOpen(false)} />
+        )}
+        {chatOpen && <ChatDrawer />}
+      </Suspense>
     </div>
   );
 }

@@ -326,13 +326,18 @@ describe('End-to-End Component Workflows', () => {
     render(<App />);
 
     expect(screen.getByText('Skip to main content')).toBeTruthy();
-    expect(
-      screen.getByRole('heading', { level: 1, name: /VayuCare AI — Urban Air Quality Assistant/i })
-    ).toBeTruthy();
 
     await waitFor(() => {
-      expect(screen.getByText('Anand Vihar, Delhi')).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1, name: /Anand Vihar, Delhi/i })).toBeTruthy();
     });
+
+    // SEO CPCB guide expander starts collapsed and reveals crawlable city links on click
+    expect(screen.queryByText(/Understanding CPCB IND-AQI/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Air quality guide & CPCB standards/i }));
+    expect(screen.getByText(/Understanding CPCB IND-AQI/i)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Mumbai AQI' }).getAttribute('href')).toBe(
+      '/?city=Mumbai'
+    );
 
     // Footer houses AI-generated advice note & expandable Privacy link
     expect(screen.getByText(/AI-generated advice/i)).toBeTruthy();
@@ -341,13 +346,15 @@ describe('End-to-End Component Workflows', () => {
 
     // Location pill opens bottom sheet
     fireEvent.click(screen.getByLabelText(/Change location/i));
-    expect(screen.getByRole('dialog', { name: /Location & household profile/i })).toBeTruthy();
+    expect(
+      await screen.findByRole('dialog', { name: /Location & household profile/i })
+    ).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Escape' });
 
     // Bottom navigation switches to Forecast and Profile, and includes Copilot button
     const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
     fireEvent.click(within(nav).getByRole('button', { name: 'Forecast' }));
-    expect(screen.getByRole('heading', { name: 'Nearby areas' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Nearby areas' })).toBeTruthy();
 
     fireEvent.click(within(nav).getByRole('button', { name: 'Profile' }));
     expect(screen.getByText('Use current location')).toBeTruthy();

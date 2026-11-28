@@ -95,14 +95,29 @@ export const defaultProfile: UserProfile = {
  * Loads saved user preferences from browser localStorage, falling back to `defaultProfile`.
  */
 export function loadSavedProfile(): UserProfile {
+  let urlCity: string | null = null;
+  try {
+    if (typeof window !== 'undefined' && window.location?.search) {
+      const rawCity = new URLSearchParams(window.location.search).get('city');
+      if (rawCity && rawCity.trim().length >= 2 && rawCity.trim().length <= 50) {
+        urlCity = rawCity.trim().replace(/[^a-zA-Z0-9\s-]/g, '');
+      }
+    }
+  } catch {
+    urlCity = null;
+  }
+
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return defaultProfile;
+    if (!saved) return urlCity ? { ...defaultProfile, city: urlCity } : defaultProfile;
     const parsed = JSON.parse(saved);
-    if (!parsed || typeof parsed !== 'object') return defaultProfile;
+    if (!parsed || typeof parsed !== 'object') {
+      return urlCity ? { ...defaultProfile, city: urlCity } : defaultProfile;
+    }
     return {
       city:
-        typeof parsed.city === 'string' && parsed.city.trim() ? parsed.city : defaultProfile.city,
+        urlCity ||
+        (typeof parsed.city === 'string' && parsed.city.trim() ? parsed.city : defaultProfile.city),
       hasKids: Boolean(parsed.hasKids),
       hasSenior: Boolean(parsed.hasSenior),
       hasRespiratoryIssues: Boolean(parsed.hasRespiratoryIssues),

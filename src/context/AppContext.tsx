@@ -84,6 +84,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     persistTheme(theme);
   }, [theme]);
 
+  useEffect(() => {
+    const cityLabel = aqiData?.city || profile.city;
+    if (cityLabel) {
+      document.title = `${cityLabel} Live Air Quality & CPCB AQI — VayuCare AI`;
+    }
+  }, [aqiData?.city, profile.city]);
+
   const setTheme = useCallback((next: ThemeMode) => {
     setThemeState(next);
   }, []);
