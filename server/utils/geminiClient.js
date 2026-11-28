@@ -1,3 +1,5 @@
+// @ts-check
+/** @type {any} */
 const axios = require('axios');
 
 const GEMINI_MODELS = [
@@ -24,6 +26,11 @@ function isLikelyValidKey(key) {
 /**
  * Calls Google Gemini API sequentially across configured model fallbacks,
  * enforcing a single capped total latency deadline across all attempts.
+ * @param {string} apiKey
+ * @param {any[]} contents
+ * @param {Record<string, any>} [generationConfig]
+ * @param {number} [maxTotalMs]
+ * @returns {Promise<{ response: any, model: string }>}
  */
 async function callGemini(apiKey, contents, generationConfig = {}, maxTotalMs = 18000) {
   let lastErr;

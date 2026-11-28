@@ -31,7 +31,7 @@ jobs:
       - name: Run ESLint Static Analysis
         run: npm run lint
 
-      - name: Verify Strict TypeScript Type Checking
+      - name: Verify Strict TypeScript Type Checking (Client & Server)
         run: npm run typecheck
 
       - name: Run Unit & Integration Test Suites with Coverage (Vitest)

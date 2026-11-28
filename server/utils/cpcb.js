@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Shared CPCB IND-AQI calculations, particulate physics enforcement,
  * metro-city registry, and bounded TTL in-memory cache.

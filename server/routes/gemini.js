@@ -1,4 +1,6 @@
+// @ts-check
 const express = require('express');
+/** @type {any} */
 const rateLimit = require('express-rate-limit');
 const { BoundedTTLCache } = require('../utils/cpcb');
 const { getDynamicAdvisory } = require('../utils/advisories');

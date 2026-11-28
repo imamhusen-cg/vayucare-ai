@@ -1,4 +1,6 @@
+// @ts-check
 const express = require('express');
+/** @type {any} */
 const axios = require('axios');
 const { BoundedTTLCache } = require('../utils/cpcb');
 const {
@@ -21,8 +23,8 @@ const aqiCache = new BoundedTTLCache(120, 3 * 60 * 1000);
 
 // GET /api/aqi/geo?lat=:lat&lng=:lng — Fetch nearest monitoring station by GPS coordinates
 router.get('/geo', async (req, res) => {
-  const lat = parseFloat(req.query.lat);
-  const lng = parseFloat(req.query.lng);
+  const lat = parseFloat(String(req.query.lat || ''));
+  const lng = parseFloat(String(req.query.lng || ''));
   const token = process.env.WAQI_API_TOKEN;
 
   if (

@@ -1,3 +1,4 @@
+// @ts-check
 const { getCPCBScaleCategory } = require('./cpcb');
 
 const ADVISORY_TEMPLATES = {

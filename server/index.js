@@ -1,9 +1,12 @@
+// @ts-check
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 const express = require('express');
+/** @type {any} */
 const helmet = require('helmet');
 const cors = require('cors');
 const compression = require('compression');
+/** @type {any} */
 const rateLimit = require('express-rate-limit');
 const aqiRouter = require('./routes/aqi');
 const geminiRouter = require('./routes/gemini');
