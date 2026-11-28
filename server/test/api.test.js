@@ -17,9 +17,21 @@ const {
   sanitizeQuery,
   formatStationData,
 } = require('../utils/waqiHelpers');
-const { isLikelyValidKey, cleanAndParseJSON } = require('../utils/geminiClient');
-const { sanitizeProfile, sanitizeHistory } = require('../utils/geminiPrompts');
-const { ensureTwoSentencesGuidance } = require('../utils/geminiFallbacks');
+const {
+  isLikelyValidKey,
+  cleanAndParseJSON,
+  clearModelCooldowns,
+  isValidCopilotReply,
+} = require('../utils/geminiClient');
+const {
+  sanitizeProfile,
+  sanitizeAQIData,
+  sanitizeHistory,
+  computeDataFreshness,
+  buildChatPayload,
+} = require('../utils/geminiPrompts');
+const { ensureTwoSentencesGuidance, getDynamicChatReply } = require('../utils/geminiFallbacks');
+const axios = require('axios');
 
 describe('Server CPCB Utilities & Cache', () => {
   test('BoundedTTLCache stores, refreshes LRU order, evicts oldest, and expires by TTL', async () => {
@@ -142,6 +154,80 @@ describe('Server CPCB Utilities & Cache', () => {
     assert.ok(repaired.sustainableAlternatives.length > 0);
     assert.ok(repaired.vulnerableGroupAlerts.children);
     assert.equal(repaired.vulnerableGroupAlerts.seniors, null);
+  });
+
+  test('Copilot telemetry sanitization, freshness tracking, prompt grounding, and fallback calibration', () => {
+    // Missing pollutants/AQI must stay null instead of turning into misleading zeros
+    const missing = sanitizeAQIData({ city: 'Jaipur', no2: null, o3: null });
+    assert.equal(missing.aqi, null);
+    assert.equal(missing.no2, null);
+    assert.equal(missing.o3, null);
+
+    // Explicit AQI 0 stays 0
+    const zeroAqi = sanitizeAQIData({ city: 'Kochi', aqi: 0, pm25: 12, pm10: 20 });
+    assert.equal(zeroAqi.aqi, 0);
+
+    // Stale reading detection (>= 3 hours)
+    const fourHoursAgo = new Date(Date.now() - 4 * 3600 * 1000).toISOString();
+    const staleFreshness = computeDataFreshness({ lastUpdated: fourHoursAgo });
+    assert.equal(staleFreshness.isStale, true);
+    assert.match(staleFreshness.summary, /STALE >3h/);
+
+    // Grounded prompt cites location, timestamps, source, missing gases, and non-metro constraints
+    const { systemInstruction, userPrompt } = buildChatPayload(
+      'Can I jog right now?',
+      { city: 'Kota', commuteMode: 'Cycle', hasKids: false },
+      {
+        ...missing,
+        city: 'Kota',
+        aqi: 185,
+        pm25: 85,
+        pm10: 130,
+        source: 'CPCB Feed',
+        stationName: 'Kota Junction',
+      },
+      []
+    );
+    assert.match(systemInstruction, /Never invent/i);
+    assert.match(userPrompt, /Kota Junction/);
+    assert.match(userPrompt, /NO2=Not reported/);
+    assert.match(userPrompt, /City Metro Rail Available: NO/);
+
+    // Good AQI in Kochi must say outdoor play is safe, not recommend N95/closed windows
+    const goodReply = getDynamicChatReply(
+      'Can kids play outside today?',
+      { city: 'Kochi', hasKids: true },
+      { city: 'Kochi', aqi: 34, pm25: 14, pm10: 24, stationName: 'Vyttila' }
+    );
+    assert.match(goodReply, /Good \(34\).*safe/i);
+    assert.doesNotMatch(goodReply, /wear a well-fitted N95/i);
+
+    // Forecast question distinguishes live measurements from unavailable forecast
+    const forecastReply = getDynamicChatReply(
+      'What will tomorrow AQI forecast be?',
+      { city: 'Delhi' },
+      { city: 'Delhi', aqi: 240, pm25: 102, pm10: 158 }
+    );
+    assert.match(forecastReply, /not\*\* provide numerical AQI or weather forecasts/i);
+
+    // Unavailable telemetry does not invent AQI numbers
+    const missingReply = getDynamicChatReply(
+      'Is air clean today?',
+      { city: 'Jaipur' },
+      { city: 'Jaipur', aqi: null, pm25: null, pm10: null }
+    );
+    assert.match(missingReply, /unavailable/i);
+
+    // Off-topic question handled gracefully
+    const offTopicReply = getDynamicChatReply(
+      'Write a poem about Mars rovers',
+      { city: 'Delhi' },
+      { city: 'Delhi', aqi: 180, pm25: 84, pm10: 120 }
+    );
+    assert.match(offTopicReply, /focused on air quality/i);
+    assert.equal(isValidCopilotReply('{"error":"oops"}'), false);
+    assert.equal(isValidCopilotReply('Short'), false);
+    assert.equal(isValidCopilotReply('**Direct Answer:** AQI is 45 (Good).'), true);
   });
 });
 
@@ -273,6 +359,78 @@ describe('VayuCare API Server Test Suite', () => {
     assert.match(body.reply.toLowerCase(), /child|kid/);
     assert.ok(Array.isArray(body.reasoningSteps) && body.reasoningSteps.length > 0);
     assert.ok(Array.isArray(body.suggestedFollowUps) && body.suggestedFollowUps.length === 3);
+  });
+
+  test('POST /api/gemini/chat rejects empty questions with 400 and caches valid Gemini responses with failover', async () => {
+    const emptyRes = await fetch(`${baseUrl}/api/gemini/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: '   ', profile: { city: 'Delhi' } }),
+    });
+    assert.equal(emptyRes.status, 400);
+
+    // Exercise live Gemini path with mocked axios.post (verifying cache reuse + 404 model cooldown failover)
+    clearModelCooldowns();
+    const origPost = axios.post;
+    process.env.GEMINI_API_KEY = 'AIzaSyB9xMockLiveTestKey1234567890';
+    let postCalls = 0;
+
+    axios.post = async (url) => {
+      postCalls++;
+      if (url.includes('gemini-3.5-flash-lite')) {
+        const err = new Error('Not found');
+        err.response = { status: 404, data: { error: { message: 'Model not found' } } };
+        throw err;
+      }
+      return {
+        data: {
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: '**Direct Answer:** At AQI 145 (Moderate) in Pune, light outdoor walks are okay midday.',
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      };
+    };
+
+    try {
+      const chatReqBody = JSON.stringify({
+        question: 'Can I walk in Pune today?',
+        profile: { city: 'Pune', commuteMode: 'Car with AC' },
+        aqiData: { city: 'Pune', stationName: 'Shivajinagar', aqi: 145, pm25: 73, pm10: 112 },
+      });
+
+      const res1 = await fetch(`${baseUrl}/api/gemini/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: chatReqBody,
+      });
+      assert.equal(res1.status, 200);
+      const body1 = await res1.json();
+      assert.match(body1.source, /Google Gemini \(gemini-3\.1-flash-lite\)/);
+      assert.equal(postCalls, 2); // Failed over cleanly from cooled model to healthy fallback
+
+      // Identical repeat query hits 2-minute Copilot TTL cache with zero extra Gemini calls
+      const res2 = await fetch(`${baseUrl}/api/gemini/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: chatReqBody,
+      });
+      assert.equal(res2.status, 200);
+      const body2 = await res2.json();
+      assert.equal(body2.reply, body1.reply);
+      assert.equal(postCalls, 2);
+    } finally {
+      axios.post = origPost;
+      delete process.env.GEMINI_API_KEY;
+      clearModelCooldowns();
+    }
   });
 
   test('POST /api/gemini/advisory returns Hindi & English community bulletins', async () => {

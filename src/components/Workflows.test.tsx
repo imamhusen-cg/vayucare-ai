@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-libra
 import App from '../App';
 import { AppProvider, useApp } from '../context/AppContext';
 import { ChatDrawer } from './ChatDrawer';
+import { ChatContextStrip } from './chat/ChatContextStrip';
 import { AdvisoryModal } from './AdvisoryModal';
 import { ProfileBar } from './ProfileBar';
 import { TabNav } from './tabs/TabNav';
@@ -175,7 +176,8 @@ describe('End-to-End Component Workflows', () => {
     vi.mocked(geminiService.sendChatMessage).mockRejectedValueOnce(new Error('timeout'));
     fireEvent.click(screen.getByText('Best ventilation hour in Delhi?'));
     await waitFor(() => {
-      expect(screen.getByText(/Live connection delayed/i)).toBeTruthy();
+      expect(screen.getByText(/Live AI connection delayed/i)).toBeTruthy();
+      expect(screen.getByText('Local Rules')).toBeTruthy();
     });
 
     fireEvent.click(screen.getByLabelText('Clear chat'));
@@ -185,6 +187,39 @@ describe('End-to-End Component Workflows', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: 'VayuCare Copilot' })).toBeNull();
     });
+  });
+
+  it('ChatContextStrip discloses simulated fallback baselines and stale (>3h) station readings', () => {
+    const staleDate = new Date(Date.now() - 4 * 3600000).toISOString();
+    const { rerender } = render(
+      <ChatContextStrip
+        aqiData={{ ...mockAQI, lastUpdated: staleDate, stationRecordedAt: staleDate }}
+        profile={{
+          city: 'Delhi',
+          hasKids: false,
+          hasSenior: false,
+          hasRespiratoryIssues: false,
+          commuteMode: 'Metro',
+          hasAirPurifier: true,
+        }}
+      />
+    );
+    expect(screen.getByText(/Stale \(4h ago\)/i)).toBeTruthy();
+
+    rerender(
+      <ChatContextStrip
+        aqiData={{ ...mockAQI, isDemoData: true, status: 'fallback' }}
+        profile={{
+          city: 'Delhi',
+          hasKids: false,
+          hasSenior: false,
+          hasRespiratoryIssues: false,
+          commuteMode: 'Metro',
+          hasAirPurifier: false,
+        }}
+      />
+    );
+    expect(screen.getByText('Simulated baseline')).toBeTruthy();
   });
 
   it('AdvisoryModal toggles audience, raw markdown, copy, and share actions', async () => {

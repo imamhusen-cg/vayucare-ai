@@ -115,6 +115,8 @@ export interface ChatMessage {
   text: string;
   timestamp: Date;
   followUps?: string[];
+  source?: string;
+  cityContext?: string;
 }
 
 export interface StationSearchResult {

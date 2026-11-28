@@ -6,6 +6,7 @@ import { AdvisoryModal } from './AdvisoryModal';
 import { ChatContextStrip } from './chat/ChatContextStrip';
 import { ChatMessageList } from './chat/ChatMessageList';
 import { SMART_PROMPT_CHIPS } from './chat/chatPrompts';
+import { buildClientCopilotFallback } from '../utils/copilotFallback';
 import { copyTextSafely, openWhatsAppShare } from '../utils/share';
 import type { ChatMessage } from '../types';
 
@@ -20,7 +21,17 @@ export function ChatDrawer() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const chatAbortRef = useRef<AbortController | null>(null);
+  const activeCityRef = useRef(aqiData?.city || profile.city);
   const msgCounterRef = useRef(0);
+
+  useEffect(() => {
+    const nextCity = aqiData?.city || profile.city;
+    if (activeCityRef.current !== nextCity) {
+      chatAbortRef.current?.abort();
+      activeCityRef.current = nextCity;
+    }
+  }, [aqiData?.city, profile.city]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -29,6 +40,7 @@ export function ChatDrawer() {
   useEffect(() => {
     if (!chatOpen) {
       document.body.style.overflow = '';
+      chatAbortRef.current?.abort();
       return;
     }
 
@@ -52,6 +64,7 @@ export function ChatDrawer() {
 
   useEffect(() => {
     return () => {
+      chatAbortRef.current?.abort();
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
@@ -60,59 +73,78 @@ export function ChatDrawer() {
     const text = rawText.trim();
     if (!text || !aqiData || isTyping) return;
 
+    chatAbortRef.current?.abort();
+    const controller = new AbortController();
+    chatAbortRef.current = controller;
+    const requestCity = aqiData.city;
+
     const userMsg: ChatMessage = {
       id: `user-${++msgCounterRef.current}`,
       role: 'user',
       text,
       timestamp: new Date(),
+      cityContext: requestCity,
     };
     addChatMessage(userMsg);
     setInput('');
     setIsTyping(true);
 
     try {
-      const historyTurns = chatMessages.slice(-4).map((m) => ({ role: m.role, text: m.text }));
-      const { reply, followUps } = await sendChatMessage(
+      // Only send recent turns belonging to the currently selected city so location switches stay pure
+      const historyTurns = chatMessages
+        .filter((m) => !m.cityContext || m.cityContext === requestCity)
+        .slice(-4)
+        .map((m) => ({ role: m.role, text: m.text }));
+
+      const { reply, followUps, source } = await sendChatMessage(
         text,
         profile,
         aqiData,
-        undefined,
+        controller.signal,
         historyTurns
       );
-      if (reply && reply.trim()) {
-        const defaultFollowUps = [
-          profile.hasKids
-            ? `Safest outdoor play hours for kids in ${aqiData.city}?`
-            : `How to modify my ${profile.commuteMode} commute today?`,
-          profile.hasAirPurifier
-            ? `Optimal purifier fan schedule for bedrooms tonight?`
-            : `Zero-cost ways to reduce indoor particulate dust?`,
-          `Exact hours to open windows in ${aqiData.city} today?`,
-        ];
 
-        addChatMessage({
-          id: `ai-${++msgCounterRef.current}`,
-          role: 'assistant',
-          text: reply.trim(),
-          timestamp: new Date(),
-          followUps: followUps && followUps.length > 0 ? followUps : defaultFollowUps,
-        });
-      }
-    } catch {
+      if (controller.signal.aborted || activeCityRef.current !== requestCity) return;
+
+      const defaultFollowUps = buildClientCopilotFallback(aqiData, profile).followUps;
       addChatMessage({
         id: `ai-${++msgCounterRef.current}`,
         role: 'assistant',
-        text: 'Live connection delayed. Based on your current station reading, remember to wear an N95 mask outdoors and keep bedroom windows sealed during peak traffic hours.',
+        text: reply,
         timestamp: new Date(),
-        followUps: [
-          `When will air quality improve in ${aqiData.city}?`,
-          `Best indoor exercises to replace outdoor runs?`,
-          `How to check if my N95 mask has a proper airtight seal?`,
-        ],
+        cityContext: requestCity,
+        source,
+        followUps: followUps && followUps.length > 0 ? followUps : defaultFollowUps,
+      });
+    } catch (err) {
+      if (
+        (err instanceof DOMException && err.name === 'AbortError') ||
+        controller.signal.aborted ||
+        activeCityRef.current !== requestCity
+      ) {
+        return;
+      }
+      const fallback = buildClientCopilotFallback(aqiData, profile);
+      addChatMessage({
+        id: `ai-${++msgCounterRef.current}`,
+        role: 'assistant',
+        text: fallback.text,
+        timestamp: new Date(),
+        cityContext: requestCity,
+        source: 'Offline CPCB Rules',
+        followUps: fallback.followUps,
       });
     } finally {
-      setIsTyping(false);
+      if (!controller.signal.aborted) {
+        setIsTyping(false);
+      }
     }
+  };
+
+  const handleClearChat = () => {
+    chatAbortRef.current?.abort();
+    setIsTyping(false);
+    clearChat();
   };
 
   const copyMessage = async (id: string, text: string) => {
@@ -162,7 +194,7 @@ export function ChatDrawer() {
                   VayuCare Copilot
                 </h2>
                 <span className="text-[10px] font-mono text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 uppercase tracking-wider px-1.5 py-0.2 rounded font-medium">
-                  Live Gemini
+                  Grounded AI
                 </span>
               </div>
               <p className="text-[11px] text-ink-400 font-mono">
@@ -175,7 +207,7 @@ export function ChatDrawer() {
             {chatMessages.length > 0 && (
               <button
                 type="button"
-                onClick={clearChat}
+                onClick={handleClearChat}
                 className="px-2 py-1 text-[11px] text-ink-400 hover:text-ink-100 hover:bg-ink-850 rounded-lg transition-colors inline-flex items-center gap-1"
                 title="Clear chat history"
                 aria-label="Clear chat"

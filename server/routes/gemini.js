@@ -1,10 +1,16 @@
 // @ts-check
+const crypto = require('crypto');
 const express = require('express');
 /** @type {import('express-rate-limit').rateLimit} */
 const rateLimit = /** @type {unknown} */ (require('express-rate-limit'));
 const { BoundedTTLCache } = require('../utils/cpcb');
 const { getDynamicAdvisory } = require('../utils/advisories');
-const { isLikelyValidKey, callGemini, cleanAndParseJSON } = require('../utils/geminiClient');
+const {
+  isLikelyValidKey,
+  callGemini,
+  cleanAndParseJSON,
+  isValidCopilotReply,
+} = require('../utils/geminiClient');
 const { redactSensitiveText } = require('../utils/waqiHelpers');
 const {
   sanitizeString,
@@ -12,7 +18,7 @@ const {
   sanitizeAQIData,
   sanitizeHistory,
   buildGuidancePrompt,
-  buildChatPrompt,
+  buildChatPayload,
   buildAdvisoryPrompt,
 } = require('../utils/geminiPrompts');
 const {
@@ -35,8 +41,35 @@ const geminiLimiter = rateLimit({
 });
 router.use(geminiLimiter);
 
-// Short-TTL cache for identical live Gemini responses (guidance & advisories)
+// Short-TTL caches for identical live Gemini responses (guidance, advisories, and Copilot chat)
 const geminiCache = new BoundedTTLCache(80, 5 * 60 * 1000);
+const chatCache = new BoundedTTLCache(120, 2 * 60 * 1000);
+
+/**
+ * Builds a deterministic hash key for Copilot cache hits across identical telemetry & turns.
+ * @param {string} question
+ * @param {Record<string, any>} profile
+ * @param {Record<string, any>} aqiData
+ * @param {Array<{ role: string, text: string }>} history
+ * @returns {string}
+ */
+function buildChatCacheKey(question, profile, aqiData, history) {
+  const fingerprint = JSON.stringify({
+    q: question.toLowerCase().replace(/\s+/g, ' ').trim(),
+    h: history,
+    p: profile,
+    a: {
+      city: aqiData.city,
+      station: aqiData.stationName,
+      aqi: aqiData.aqi,
+      pm25: aqiData.pm25,
+      pm10: aqiData.pm10,
+      status: aqiData.status,
+      demo: aqiData.isDemoData,
+    },
+  });
+  return `chat:${crypto.createHash('sha256').update(fingerprint).digest('hex').slice(0, 24)}`;
+}
 
 // POST /api/gemini/guidance — Full 3-tab structured guidance
 router.post('/guidance', async (req, res) => {
@@ -83,12 +116,16 @@ router.post('/guidance', async (req, res) => {
   }
 });
 
-// POST /api/gemini/chat — Multi-turn copilot chat
+// POST /api/gemini/chat — Multi-turn copilot chat with grounded telemetry & fast TTL caching
 router.post('/chat', async (req, res) => {
+  const question = sanitizeString(req.body?.question || '', 500);
+  if (!question) {
+    return res.status(400).json({ error: 'Question is required' });
+  }
+
   const apiKey = process.env.GEMINI_API_KEY;
   const profile = sanitizeProfile(req.body?.profile);
   const aqiData = sanitizeAQIData(req.body?.aqiData);
-  const question = sanitizeString(req.body?.question || '', 500);
   const history = sanitizeHistory(req.body?.history);
 
   const reasoningSteps = buildReasoningSteps(profile, aqiData);
@@ -104,18 +141,23 @@ router.post('/chat', async (req, res) => {
     });
   }
 
-  const prompt = buildChatPrompt(question, profile, aqiData, history);
+  const cacheKey = buildChatCacheKey(question, profile, aqiData, history);
+  const cached = chatCache.get(cacheKey);
+  if (cached) return res.json(cached);
+
+  const { systemInstruction, userPrompt } = buildChatPayload(question, profile, aqiData, history);
 
   try {
     const { response, model } = await callGemini(
       apiKey,
-      [{ parts: [{ text: prompt }] }],
-      { temperature: 0.5, maxOutputTokens: 600 },
-      15000
+      [{ parts: [{ text: userPrompt }] }],
+      { temperature: 0.25, topP: 0.9, maxOutputTokens: 380 },
+      10000,
+      { systemInstruction }
     );
 
     const text = (response.data.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
-    if (!text) {
+    if (!isValidCopilotReply(text)) {
       return res.json({
         status: 'ok',
         reply: getDynamicChatReply(question, profile, aqiData, history),
@@ -124,13 +166,16 @@ router.post('/chat', async (req, res) => {
         source: 'Local Telemetry Rules • Grounded in CPCB Data',
       });
     }
-    res.json({
+
+    const payload = {
       status: 'ok',
       reply: text,
       reasoningSteps,
       suggestedFollowUps,
       source: `Google Gemini (${model})`,
-    });
+    };
+    chatCache.set(cacheKey, payload);
+    res.json(payload);
   } catch (err) {
     console.warn('Gemini chat fallback triggered:', redactSensitiveText(err?.message));
     res.json({

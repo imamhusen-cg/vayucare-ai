@@ -92,12 +92,28 @@ export function ChatMessageList({
               </div>
             ) : (
               <div className="max-w-[94%] rounded-2xl rounded-bl-xs p-3.5 text-xs bg-ink-900/90 backdrop-blur-md border border-ink-100/[0.09] text-ink-100 shadow-panel space-y-2">
-                <div className="flex items-center justify-between pb-1.5 border-b border-ink-100/[0.06] text-[11px] text-ink-400">
-                  <span className="flex items-center gap-1.5 text-ink-200 font-medium">
-                    <Sparkles className="w-3 h-3 text-accent" aria-hidden="true" />
-                    VayuCare Copilot
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-ink-100/[0.06] text-[11px] text-ink-400">
+                  <span className="flex items-center gap-1.5 text-ink-200 font-medium min-w-0">
+                    <Sparkles className="w-3 h-3 text-accent flex-shrink-0" aria-hidden="true" />
+                    <span>VayuCare Copilot</span>
+                    {msg.cityContext && msg.cityContext !== city && (
+                      <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-ink-850 text-ink-400 border border-ink-100/[0.08]">
+                        {msg.cityContext}
+                      </span>
+                    )}
                   </span>
-                  <span className="font-mono text-[10px] text-ink-400">
+                  <span className="font-mono text-[10px] text-ink-400 flex items-center gap-1.5 flex-shrink-0">
+                    {msg.source && (
+                      <span
+                        className={`text-[9px] px-1.5 py-0.2 rounded border ${
+                          msg.source.toLowerCase().includes('gemini')
+                            ? 'text-emerald-400 bg-emerald-400/10 border-emerald-400/20'
+                            : 'text-amber-300 bg-amber-500/10 border-amber-400/20'
+                        }`}
+                      >
+                        {msg.source.toLowerCase().includes('gemini') ? 'Live AI' : 'Local Rules'}
+                      </span>
+                    )}
                     {new Date(msg.timestamp).toLocaleTimeString('en-IN', {
                       hour: '2-digit',
                       minute: '2-digit',

@@ -1,6 +1,10 @@
 // @ts-check
 const { getCPCBScaleCategory, isMetroCity } = require('./cpcb');
 const { getDynamicGuidance } = require('./guidanceDefaults');
+const { computeDataFreshness } = require('./geminiPrompts');
+
+const AIR_QUALITY_TOPIC_RE =
+  /\b(aqi|pm2\.?5|pm10|no2|ozone|o3|so2|co|smog|pollut|air|breath|lung|asthma|copd|respirat|allerg|mask|n95|purifier|hepa|ventilat|window|door|outdoor|indoor|walk|run|jog|cycl|exercise|play|kid|child|senior|elder|commut|travel|metro|bus|car|auto|forecast|tomorrow|tonight|morning|afternoon|evening|hour|when|today|now|status|station|source|sensor|city|weather|inversion|safe|health|dose|cigarette|clean|dust|sweep|incense|plant)\b/i;
 
 /**
  * Checks whether a value is missing or shorter than a meaningful sentence.
@@ -178,30 +182,35 @@ function ensureTwoSentencesGuidance(parsed, profile, aqiData) {
 }
 
 /**
- * Generates deterministic reasoning steps explaining telemetry inputs and household flags.
+ * Generates deterministic reasoning steps explaining actual telemetry inputs, freshness, and household flags.
  * @param {Record<string, any>} profile
  * @param {Record<string, any>} aqiData
  * @returns {string[]}
  */
 function buildReasoningSteps(profile, aqiData) {
-  const city = aqiData.city || 'Local station';
-  const aqi = Number.isFinite(aqiData.aqi) ? aqiData.aqi : 100;
-  const pm25 = aqiData.pm25 != null ? aqiData.pm25 : Math.round(aqi * 0.7);
-  const station = aqiData.stationName || `${city} CPCB Sensor`;
-  const pmTag = aqiData.pm25Estimated ? ' (est. from AQI)' : '';
+  const city = aqiData.city || profile?.city || 'Selected area';
+  const station = aqiData.stationName || `${city} station`;
+  const freshness = computeDataFreshness(aqiData);
+  const dataStateLabel = aqiData.isDemoData
+    ? 'Simulated baseline (live station unavailable)'
+    : 'Station reading';
+
+  const telemetryStep =
+    aqiData.aqi !== null && Number.isFinite(aqiData.aqi)
+      ? `${dataStateLabel}: AQI ${aqiData.aqi} (${aqiData.aqiCategory || getCPCBScaleCategory(aqiData.aqi)}), PM2.5 ${aqiData.pm25 ?? 'not reported'} µg/m³${aqiData.pm25Estimated ? ' (est.)' : ''} at "${station}" (${freshness.summary})`
+      : `Station telemetry unavailable for "${station}" — defaulting to cautious general guidance without fabricating metrics`;
 
   const vulnerableList = [];
   if (profile.hasKids) vulnerableList.push('Children (+25% lung intake factor)');
   if (profile.hasSenior) vulnerableList.push('Senior Citizens (cardiovascular sensitivity)');
   if (profile.hasRespiratoryIssues) vulnerableList.push('Asthma/COPD airway hyper-reactivity');
-  vulnerableList.push(`Daily Commute: ${profile.commuteMode || 'Car with AC'}`);
-  if (profile.hasAirPurifier) vulnerableList.push('HEPA Filtration Equipped');
+  vulnerableList.push(`Commute: ${profile.commuteMode || 'Car with AC'}`);
+  if (profile.hasAirPurifier) vulnerableList.push('HEPA Purifier Active');
 
   return [
-    `Ingested CPCB Telemetry: AQI ${aqi} (${aqiData.aqiCategory || 'Active'}), PM2.5 ${pm25} µg/m³${pmTag} at station "${station}"`,
-    `Profile Risk Matrix: ${vulnerableList.join(' • ')}`,
-    `Diurnal Inversion Analysis: Morning & evening boundary layer compressed; particulate suspension calculated for ${city}`,
-    'Safety Alignment: Synthesized mitigation protocol grounded in CPCB / MoEFCC National AQI Health Criteria',
+    telemetryStep,
+    `Profile Matrix: ${vulnerableList.join(' • ')}`,
+    'Standards Alignment: Grounded in Indian CPCB IND-AQI health criteria & general urban dispersion patterns (non-forecast)',
   ];
 }
 
@@ -212,18 +221,17 @@ function buildReasoningSteps(profile, aqiData) {
  * @returns {string[]}
  */
 function buildSuggestedFollowUps(aqiData, profile) {
-  const city = aqiData?.city || 'Delhi';
-  const aqi = Number.isFinite(aqiData?.aqi) ? aqiData.aqi : 140;
+  const city = aqiData?.city || 'my area';
   const followUps = [];
 
   if (profile.hasKids) {
-    followUps.push(`Safest outdoor window for kids in ${city} today?`);
+    followUps.push(`Can kids play outside in ${city} right now?`);
   }
 
   if (profile.hasRespiratoryIssues) {
-    followUps.push(`Peak airway irritation hours in ${city} today?`);
+    followUps.push(`What respiratory precautions apply at today's AQI in ${city}?`);
   } else if (profile.hasSenior) {
-    followUps.push(`When should seniors schedule outdoor walks in ${city}?`);
+    followUps.push(`Are outdoor walks safe for seniors in ${city} right now?`);
   }
 
   if (
@@ -231,73 +239,176 @@ function buildSuggestedFollowUps(aqiData, profile) {
     profile.commuteMode === 'Auto/Open Transit' ||
     profile.commuteMode === 'Cycle'
   ) {
-    followUps.push(`Best N95 protection on ${profile.commuteMode} in ${city}?`);
+    followUps.push(`How should I protect my ${profile.commuteMode} commute in ${city}?`);
   } else if (profile.commuteMode === 'Car with AC') {
-    followUps.push(`How effective is car recirculation against PM2.5 in ${city}?`);
+    followUps.push(`Does AC recirculation block PM2.5 in ${city} traffic?`);
   } else if (profile.commuteMode === 'Metro') {
-    followUps.push('How much does Metro transit shield me from roadside PM2.5?');
+    followUps.push(`Do I need a mask on outdoor platforms in ${city}?`);
   }
 
   if (profile.hasAirPurifier) {
-    followUps.push('Optimal purifier fan schedule for bedrooms tonight?');
+    followUps.push('How should I run my HEPA purifier today?');
   } else {
-    followUps.push(`Zero-cost indoor particulate reduction tips for ${city}?`);
+    followUps.push(`Best low-cost ways to reduce indoor dust in ${city}?`);
   }
 
-  followUps.push(`Exact hours to open windows in ${city} today?`);
-  followUps.push(`How does AQI ${aqi} affect 24h inhaled dose in ${city}?`);
+  followUps.push(`What are the latest pollutant levels in ${city}?`);
+  followUps.push(`Should I open windows for ventilation in ${city}?`);
 
   return Array.from(new Set(followUps)).slice(0, 3);
 }
 
 /**
- * Generates deterministic multi-turn Copilot reply grounded in telemetry and recent history.
+ * Builds an accurate, AQI-calibrated, honesty-first reply when live Gemini is unavailable
+ * or returns invalid output. Distinguishes live readings, simulated fallbacks, stale data,
+ * missing pollutants, forecasts, and off-topic questions.
  * @param {string} question
- * @param {Record<string, any>} _profile
+ * @param {Record<string, any>} profile
  * @param {Record<string, any>} aqiData
  * @param {Array<{ role: string, text: string }>} [history]
  * @returns {string}
  */
-function getDynamicChatReply(question, _profile, aqiData, history = []) {
-  const city = aqiData.city || 'your area';
-  const aqi = Number.isFinite(aqiData.aqi) ? aqiData.aqi : 120;
-  const pm25 = Number.isFinite(aqiData.pm25) ? aqiData.pm25 : 80;
-  const cpcbCategory = getCPCBScaleCategory(aqi);
-  const qLower = (question || '').toLowerCase();
-  const prevTopics = history.map((h) => h.text.toLowerCase()).join(' ');
-  const combinedQuery = qLower.length < 35 && prevTopics ? `${prevTopics} ${qLower}` : qLower;
+function getDynamicChatReply(question, profile, aqiData, history = []) {
+  const city = aqiData?.city || profile?.city || 'your selected area';
+  const aqi = Number.isFinite(aqiData?.aqi) ? Number(aqiData.aqi) : null;
+  const pm25 = Number.isFinite(aqiData?.pm25) ? Number(aqiData.pm25) : null;
+  const pm10 = Number.isFinite(aqiData?.pm10) ? Number(aqiData.pm10) : null;
+  const cpcbCategory = aqi !== null ? getCPCBScaleCategory(aqi) : null;
+  const freshness = computeDataFreshness(aqiData);
   const hasMetro = isMetroCity(city);
 
-  if (
-    combinedQuery.includes('kid') ||
-    combinedQuery.includes('play') ||
-    combinedQuery.includes('child')
-  ) {
-    return `In ${city} today, the AQI is ${aqi} (${cpcbCategory}). For children, outdoor exertion should be avoided or strictly limited to the afternoon (1–4 PM) because their breathing rate is higher (+25% lung intake factor). Evening outdoor play is not recommended today.`;
+  const qRaw = (question || '').trim();
+  const qLower = qRaw.toLowerCase();
+  const prevTopics = history.map((h) => h.text.toLowerCase()).join(' ');
+  const combinedQuery = qLower.length < 32 && prevTopics ? `${prevTopics} ${qLower}` : qLower;
+
+  const caveats = [];
+  if (aqi === null) {
+    caveats.push('Current station AQI is unavailable right now');
+  } else if (aqiData?.isDemoData) {
+    caveats.push(
+      `Showing simulated fallback baseline (${aqiData.fallbackReason || 'live station feed unavailable'}), not a live sensor reading`
+    );
+  } else if (freshness.isStale) {
+    caveats.push(`Last station update was over 3 hours ago (${freshness.summary})`);
   }
-  if (combinedQuery.includes('ventilate') || combinedQuery.includes('window')) {
-    return `The best time to ventilate in ${city} today is between 1:00 PM and 3:30 PM for about 15 minutes when surface temperatures rise and smog disperses. Keep windows firmly closed during early morning and late evening when ambient pollution peaks.`;
+  if (pm25 !== null && aqiData?.pm25Estimated) {
+    caveats.push(`PM2.5 (${pm25} µg/m³) is estimated from AQI`);
   }
-  if (
-    combinedQuery.includes('commute') ||
-    combinedQuery.includes('travel') ||
-    combinedQuery.includes('bike') ||
-    combinedQuery.includes('transit')
-  ) {
-    const transitOption = hasMetro
-      ? 'opt for the Metro or an enclosed AC bus to avoid road-level exhaust plumes'
-      : 'opt for an enclosed AC city/electric bus or carpool with cabin recirculation on, avoiding open two-wheelers and autos';
-    return `For commuting in ${city} at AQI ${aqi} (${cpcbCategory}), an N95 mask is essential for open transit, two-wheelers, and walking. If possible, ${transitOption}. Keep car ventilation on internal recirculation.`;
-  }
-  if (
-    combinedQuery.includes('senior') ||
-    combinedQuery.includes('elder') ||
-    combinedQuery.includes('asthma')
-  ) {
-    return `With PM2.5 at ${pm25} µg/m³ (${cpcbCategory}), seniors and individuals with respiratory conditions should remain indoors with windows shut, avoid morning balcony walks, and ensure prescription inhalers are readily accessible.`;
+  const caveatLine = caveats.length > 0 ? `\n• **Data note:** ${caveats.join('; ')}.` : '';
+
+  const stationGrounding =
+    aqi !== null
+      ? `Current reading for **${city}** (${aqiData.stationName || 'CPCB station'}): **AQI ${aqi} (${cpcbCategory})**${pm25 !== null ? `, PM2.5 ${pm25} µg/m³` : ''}${pm10 !== null ? `, PM10 ${pm10} µg/m³` : ''} (${freshness.summary}).`
+      : `Live AQI and pollutant values for **${city}** are currently not reported (${freshness.summary}).`;
+
+  // 1. Off-topic handling (allow single short follow-up like "why?" if history is air-related)
+  const isTopicRelated =
+    AIR_QUALITY_TOPIC_RE.test(qLower) ||
+    (qLower.length < 25 && AIR_QUALITY_TOPIC_RE.test(prevTopics));
+  if (!isTopicRelated && qLower.length > 0) {
+    return `I'm VayuCare Copilot, focused on air quality, pollutant readings, and respiratory safety.\n\n• ${stationGrounding}${caveatLine}\n• Ask me about outdoor safety, kids/seniors, home ventilation, masks, or current pollutant levels in ${city}.`;
   }
 
-  return `Based on current CPCB station telemetry for ${city} (AQI ${aqi} - ${cpcbCategory}, PM2.5 ${pm25} µg/m³), the general recommendation is to avoid outdoor exertion during early morning and evening hours, seal home ventilation gaps, and use an N95 mask when traveling outdoors.`;
+  // 2. Missing telemetry guard
+  if (aqi === null) {
+    return `**Direct Answer:** Live AQI telemetry for **${city}** is currently unavailable, so I cannot cite a verified exposure score.\n\n• Check local CPCB/SAMEER station feeds or refresh telemetry.${caveatLine}\n• As a general precaution near heavy traffic or haze, choose enclosed transit and keep indoor ventilation filtered if possible.`;
+  }
+
+  // 3. Forecast / future AQI questions — distinguish current readings vs missing forecasts
+  if (
+    /\b(forecast|tomorrow|next week|predict|later|tonight|will it|improve|worse)\b/.test(qLower)
+  ) {
+    const patternNote =
+      aqi > 100
+        ? 'As a general urban diurnal pattern (not a forecast), midday solar warming (12–4 PM) typically disperses particulate pollution better than early morning or evening traffic hours.'
+        : 'Conditions are currently favorable; keep checking synced station readings before strenuous outdoor sessions.';
+    return `**Direct Answer:** VayuCare tracks current station telemetry only and does **not** provide numerical AQI or weather forecasts for tomorrow.\n\n• ${stationGrounding}${caveatLine}\n• ${patternNote}`;
+  }
+
+  // 4. Current readings / pollutants / source / timestamp query
+  if (
+    /\b(pollutant|pm2\.?5|pm10|no2|o3|ozone|co\b|so2|source|timestamp|updated|reading|current aqi|station)\b/.test(
+      qLower
+    )
+  ) {
+    const gases = [
+      `NO2: ${aqiData.no2 !== null ? `${aqiData.no2} µg/m³` : 'Not reported'}`,
+      `O3: ${aqiData.o3 !== null ? `${aqiData.o3} µg/m³` : 'Not reported'}`,
+      `CO: ${aqiData.co !== null ? `${aqiData.co} mg/m³` : 'Not reported'}`,
+      `SO2: ${aqiData.so2 !== null ? `${aqiData.so2} µg/m³` : 'Not reported'}`,
+    ].join(' • ');
+    return `**Direct Answer:** ${stationGrounding}\n\n• **Particulates:** PM2.5 ${pm25 !== null ? `${pm25} µg/m³` : 'Not reported'}, PM10 ${pm10 !== null ? `${pm10} µg/m³` : 'Not reported'}.\n• **Other Pollutants:** ${gases}.\n• **Source:** ${aqiData.source || 'Not reported'}.${caveatLine}`;
+  }
+
+  const isGoodOrSat = aqi <= 100;
+  const isPoorPlus = aqi > 200;
+
+  // 5. Kids / outdoor play / running / exercise
+  if (
+    /\b(kid|kids|child|children|play|school|run|jog|walk|exercise|outdoor|outside)\b/.test(
+      combinedQuery
+    )
+  ) {
+    const verdict =
+      aqi <= 50
+        ? `Yes — air quality in **${city}** is **Good (${aqi})**, so outdoor play and exercise are safe.`
+        : aqi <= 100
+          ? `Light-to-moderate outdoor activity is generally fine at **Satisfactory AQI (${aqi})**, though sensitive children should pace strenuous exertion.`
+          : aqi <= 200
+            ? `Keep outdoor sessions brief and away from busy roads at **Moderate AQI (${aqi})**; prefer the midday hours when urban dispersion usually improves.`
+            : `Avoid outdoor play and heavy exertion right now at **${cpcbCategory} AQI (${aqi})** — fine particles penetrate deep into lungs.`;
+    return `**Direct Answer:** ${verdict}\n\n• ${stationGrounding}${caveatLine}${isPoorPlus ? '\n• Move sports indoors; if children or asthma patients must travel outdoors, use a well-fitted N95 mask.' : ''}`;
+  }
+
+  // 6. Ventilation / opening windows / indoor air / purifier
+  if (/\b(ventilat|window|door|open|purifier|hepa|indoor|dust)\b/.test(combinedQuery)) {
+    const windowAdvice =
+      aqi <= 50
+        ? `Yes — at **Good AQI (${aqi})**, natural cross-ventilation is safe and beneficial.`
+        : aqi <= 100
+          ? `At **Satisfactory AQI (${aqi})**, brief natural cross-ventilation away from peak traffic is fine.`
+          : aqi <= 200
+            ? `At **Moderate AQI (${aqi})**, ventilate briefly (~15–30 min) during calmer midday hours rather than peak morning/evening rush.`
+            : `Keep exterior doors and windows closed most of the day at **${cpcbCategory} AQI (${aqi})**; use short midday cross-ventilation only if indoor air feels stuffy.`;
+    const homeTip = profile?.hasAirPurifier
+      ? 'Run your HEPA purifier on Auto (Boost after cooking).'
+      : 'Use wet-mopping and kitchen exhaust fans instead of dry sweeping or indoor incense to limit settled particles.';
+    return `**Direct Answer:** ${windowAdvice}\n\n• ${stationGrounding}${caveatLine}\n• ${homeTip}`;
+  }
+
+  // 7. Commute / transit / mask / travel
+  if (/\b(commute|travel|bike|cycle|car|metro|bus|auto|transit|mask|n95)\b/.test(combinedQuery)) {
+    const maskAdvice = isGoodOrSat
+      ? `An N95 mask isn't needed for healthy commuters at AQI ${aqi}${profile?.hasRespiratoryIssues ? ', though keeping one handy near dusty roads helps asthma sensitivities' : ''}.`
+      : isPoorPlus
+        ? `Wear a tightly fitted N95 mask for open transit or walking at **${cpcbCategory} AQI (${aqi})**.`
+        : `At **Moderate AQI (${aqi})**, an N95 mask is helpful on open two-wheelers, cycles, or congested corridors.`;
+    const transitAdvice = hasMetro
+      ? 'Sealed Metro rail or closed AC cabin recirculation reduces roadside exhaust inhalation.'
+      : 'Enclosed AC city/electric buses or carpools with recirculation on beat open roadside traffic draft.';
+    return `**Direct Answer:** ${maskAdvice}\n\n• ${stationGrounding}${caveatLine}\n• **Transit note:** ${transitAdvice}`;
+  }
+
+  // 8. Seniors / asthma / COPD / symptoms
+  if (/\b(senior|elder|asthma|copd|breath|heart|vulnerab|cough|wheez)\b/.test(combinedQuery)) {
+    const care = isGoodOrSat
+      ? `Air quality is **${cpcbCategory} (${aqi})**, posing minimal risk for most residents; keep rescue inhalers accessible as routine practice.`
+      : `At **${cpcbCategory} AQI (${aqi})**, seniors and respiratory patients should skip peak traffic hours outdoors, monitor breathing symptoms, and keep prescribed inhalers close.`;
+    return `**Direct Answer:** ${care}\n\n• ${stationGrounding}${caveatLine}\n• ${profile?.hasAirPurifier ? 'Keep bedroom HEPA filtration running cleanly.' : 'Keep roadside windows shut during heavy traffic hours and damp-mop dust.'}`;
+  }
+
+  // 9. General AQI question fallback
+  const summaryAction =
+    aqi <= 50
+      ? 'Conditions are safe for normal outdoor activities and natural home ventilation.'
+      : aqi <= 100
+        ? 'Outdoor activities are generally safe; unusually sensitive individuals should avoid heavy roadside exertion.'
+        : aqi <= 200
+          ? 'Limit prolonged outdoor exertion near heavy traffic and prefer ventilated indoor or midday errands.'
+          : 'Avoid strenuous outdoor activity, keep windows mostly shut, and wear a fitted N95 outdoors.';
+
+  return `**Direct Answer:** ${stationGrounding} ${summaryAction}${caveatLine}`;
 }
 
 module.exports = {

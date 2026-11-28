@@ -99,6 +99,8 @@ export function loadSavedChat(): ChatMessage[] {
       text: String(m.text || ''),
       timestamp: m.timestamp ? new Date(m.timestamp) : new Date(),
       followUps: Array.isArray(m.followUps) ? m.followUps.slice(0, 3) : undefined,
+      source: typeof m.source === 'string' ? m.source : undefined,
+      cityContext: typeof m.cityContext === 'string' ? m.cityContext : undefined,
     }));
   } catch {
     return [];

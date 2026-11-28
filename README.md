@@ -114,10 +114,10 @@ WAQI Live CPCB Ingestion     Google Gemini Flash (3.x/Latest) Deterministic Fall
   - `src/components/dashboard/` — `AQIScaleBar.tsx` (`role="meter"`)
   - `src/components/diurnal/` — `DiurnalTooltip.tsx`, `DiurnalMilestones.tsx`
   - `src/components/tabs/` — `TabNav.tsx`, `RoutineTab.tsx`, `IndoorTab.tsx`, `SustainableTab.tsx`, `GuidanceSkeleton.tsx`
-- `src/utils/` — Pure scientific/domain modules: `aqi.ts` (CPCB IND-AQI), `exposure.ts` (24h dose & Berkeley Earth equivalence), `actionImpact.ts` (counterfactual ranker), `diurnal.ts` (spline & inversion curve), `stationRadar.ts`, `markdown.tsx`, `share.ts`, `storage.ts`, `advisories.ts`.
+- `src/utils/` — Pure scientific/domain modules: `aqi.ts` (CPCB IND-AQI), `exposure.ts` (24h dose & Berkeley Earth equivalence), `actionImpact.ts` (counterfactual ranker), `diurnal.ts` (spline & inversion curve), `stationRadar.ts`, `copilotFallback.ts` (AQI-calibrated offline Copilot helper), `markdown.tsx`, `share.ts`, `storage.ts`, `advisories.ts`.
 - `server/` — Standalone Express 5 service (`tsconfig.server.json` with `// @ts-check` JSDoc verification):
-  - `server/routes/` — `aqi.js` (WAQI proxy + station filter), `gemini.js` (structured guidance, multi-turn chat, advisories)
-  - `server/utils/` — `cpcb.js`, `waqiHelpers.js`, `geminiClient.js`, `geminiPrompts.js`, `geminiFallbacks.js`, `advisories.js`
+  - `server/routes/` — `aqi.js` (WAQI proxy + station filter), `gemini.js` (structured guidance, multi-turn chat with 2m hash cache, advisories)
+  - `server/utils/` — `cpcb.js`, `waqiHelpers.js`, `geminiClient.js` (keep-alive + model cooldown failover), `geminiPrompts.js`, `geminiFallbacks.js`, `guidanceDefaults.js`, `advisories.js`
 
 > **Architectural Boundary Note:** `src/utils/aqi.ts` and `server/utils/cpcb.js` intentionally maintain parallel CPCB breakpoint definitions so the Express backend deploys standalone via Vercel's `services.server.root: "server"` without cross-package path escapes.
 
@@ -144,7 +144,7 @@ WAQI Live CPCB Ingestion     Google Gemini Flash (3.x/Latest) Deterministic Fall
 
 ## 🧪 Automated Testing & Coverage
 
-VayuCare AI includes **95 automated tests across 18 suites** (79 frontend Vitest in 16 files + 16 backend `node:test` in 2 suites), verified in CI alongside **ESLint** (`0` warnings/errors), **Prettier formatting** (`format:check`), **strict TypeScript** (`tsc --noEmit` + `tsconfig.server.json` `@ts-check`), and V8 coverage thresholds (`≥85%` Stmts/Lines, `≥80%` Branches, `≥82%` Functions):
+VayuCare AI includes **101 automated tests across 19 suites** (83 frontend Vitest in 17 files + 18 backend `node:test` in 2 suites), verified in CI alongside **ESLint** (`0` warnings/errors), **Prettier formatting** (`format:check`), **strict TypeScript** (`tsc --noEmit` + `tsconfig.server.json` `@ts-check`), and V8 coverage thresholds (`≥85%` Stmts/Lines, `≥80%` Branches, `≥82%` Functions):
 
 ```bash
 # Run ESLint, Prettier format check & client+server TypeScript verification
@@ -163,12 +163,13 @@ npm run test:coverage
 | :--- | :---: | :---: | :--- |
 | `src/utils/aqi.test.ts` | Vitest | **19** | CPCB breakpoints (all 6 categories), honest sensor pass-through vs missing estimation flags, tailwind classes, WHO 24h multiplier math, relative timestamps. |
 | `src/utils/exposure.test.ts` | Vitest | **10** | Commute normalization, baseline dose, HEPA indoor savings, N95 fit shielding, 2-part mitigation %, vulnerability weights, cigarette equivalence. |
+| `src/components/Workflows.test.tsx` | Vitest | **8** | End-to-end `App` layout, `ChatDrawer` send/copy/clear/fallback, `ChatContextStrip` simulated/stale badges, `AdvisoryModal` raw markdown & share, `StationSearch` ARIA listbox, `TabNav` keyboard arrows, `DiurnalAQIChart` hover/keyboard, `NearbyStationsView` radar. |
 | `src/components/Components.test.tsx` | Vitest | **7** | Rendering of Bento cards, Header actions, PresetBanner matching, IndoorTab window heuristics, AdvisoryModal Hindi switch, ActionImpactCard ranker. |
-| `src/components/Workflows.test.tsx` | Vitest | **7** | End-to-end `App` layout, `ChatDrawer` send/copy/clear/fallback, `AdvisoryModal` raw markdown & share, `StationSearch` ARIA listbox, `TabNav` keyboard arrows, `DiurnalAQIChart` hover/keyboard, `NearbyStationsView` radar. |
 | `src/context/AppContext.test.tsx` | Vitest | **5** | Profile state persistence, last-known cache SWR, GPS geolocation success/error, station switching without stale overwrites, chat state persistence. |
 | `src/hooks/useAnimatedNumber.test.ts` | Vitest | **5** | Initial render value, RAF easing loop interpolation, decimal rounding, reduced motion support. |
-| `src/services/services.test.ts` | Vitest | **4** | AQI fetch logic, geo-lookup, station search, Gemini service contracts and HTTP error handling. |
+| `src/services/services.test.ts` | Vitest | **4** | AQI fetch logic, geo-lookup, station search, Gemini service contracts, empty-reply guard, and HTTP error handling. |
 | `src/utils/actionImpact.test.ts` | Vitest | **3** | Counterfactual Action Impact Ranker determinism, non-negative savings invariant, exclusion of adopted habits. |
+| `src/utils/copilotFallback.test.ts` | Vitest | **3** | AQI-calibrated offline Copilot fallback across Good, Poor simulated, and unavailable telemetry cases. |
 | `src/utils/diurnal.test.ts` | Vitest | **3** | 24-hour diurnal curve anchoring to current hour live AQI, verdicts, and SVG Bezier spline generation. |
 | `src/utils/storage.test.ts` | Vitest | **3** | LocalStorage profile persistence, corrupt-JSON recovery, SWR city AQI caching, and Copilot history caps. |
 | `src/utils/markdown.test.tsx` | Vitest | **3** | Copilot inline markdown, headings, bullets, and WhatsApp preview header/sign-off formatting. |
@@ -177,8 +178,8 @@ npm run test:coverage
 | `src/utils/stationRadar.test.ts` | Vitest | **2** | Spatial airshed pocket generation across Delhi, Mumbai, Bengaluru, and procedural Indian cities. |
 | `src/constants/presets.test.ts` | Vitest | **2** | Completeness and validity of demo presets and Indian city registry. |
 | `src/components/ErrorBoundary.test.tsx` | Vitest | **2** | Runtime exception boundary isolation and accessible recovery fallback UI. |
-| `server/test/api.test.js (API)` | Node:Test | **10** | `/api/health` + Helmet headers, `/api/aqi/*`, `/api/gemini/*`, malformed JSON 400 guard, 404 handler. |
-| `server/test/api.test.js (Utils)`| Node:Test | **6** | LRU cache eviction, Indian station filter/ranking, secret redaction, schema-normalized partial JSON guidance repair, bulletin generation. |
+| `server/test/api.test.js (API)` | Node:Test | **11** | `/api/health` + Helmet headers, `/api/aqi/*`, `/api/gemini/*` (including 400 empty-chat, cooldown failover, 2m TTL cache hit), malformed JSON 400 guard, 404 handler. |
+| `server/test/api.test.js (Utils)`| Node:Test | **7** | LRU cache eviction, Indian station filter/ranking, null-safe telemetry & freshness tracking, secret redaction, schema-normalized partial JSON guidance repair, calibrated Copilot fallbacks, bulletin generation. |
 
 ---
 

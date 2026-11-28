@@ -26,7 +26,7 @@ export async function sendChatMessage(
   aqiData: AQIData,
   signal?: AbortSignal,
   history: ChatHistoryTurn[] = []
-): Promise<{ reply: string; followUps?: string[] }> {
+): Promise<{ reply: string; followUps?: string[]; source?: string }> {
   const response = await fetch('/api/gemini/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -40,9 +40,13 @@ export async function sendChatMessage(
   });
   if (!response.ok) throw new Error('Chat error');
   const data = await response.json();
+  const reply = typeof data?.reply === 'string' ? data.reply.trim() : '';
+  if (!reply) throw new Error('Empty chat reply');
+
   return {
-    reply: data.reply || '',
+    reply,
     followUps: Array.isArray(data.suggestedFollowUps) ? data.suggestedFollowUps : undefined,
+    ...(typeof data.source === 'string' && data.source ? { source: data.source } : {}),
   };
 }
 

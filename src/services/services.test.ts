@@ -122,10 +122,20 @@ describe('Frontend API Services', () => {
 
     fetchMock.mockResolvedValueOnce({
       ok: true,
-      json: async () => ({ reply: 'Wear N95', suggestedFollowUps: ['Q1'] }),
+      json: async () => ({
+        reply: 'Wear N95',
+        suggestedFollowUps: ['Q1'],
+        source: 'Google Gemini',
+      }),
     });
     const chat = await sendChatMessage('Hello', profile, aqiData);
-    expect(chat).toEqual({ reply: 'Wear N95', followUps: ['Q1'] });
+    expect(chat).toEqual({ reply: 'Wear N95', followUps: ['Q1'], source: 'Google Gemini' });
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ reply: '   ' }),
+    });
+    await expect(sendChatMessage('Hello', profile, aqiData)).rejects.toThrow('Empty chat reply');
 
     fetchMock.mockResolvedValueOnce({ ok: false, status: 429 });
     await expect(sendChatMessage('Hello', profile, aqiData)).rejects.toThrow('Chat error');
