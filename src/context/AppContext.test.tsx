@@ -181,6 +181,26 @@ describe('AppContext state & request orchestration', () => {
     expect(vi.mocked(geminiService.fetchGuidance).mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 
+  it('reuses cached guidance on mount when live AQI matches cached AQI (zero redundant guidance fetch)', async () => {
+    localStorage.setItem(
+      'vayucare_aqi_cache_v1:delhi',
+      JSON.stringify(makeAQI('Delhi', 'Cached Station', 150))
+    );
+    localStorage.setItem(
+      'vayucare_guidance_cache_v1:delhi:Car:0000',
+      JSON.stringify({ ...mockGuidance, cachedAqi: 150, cachedAtMs: Date.now() })
+    );
+
+    render(
+      <AppProvider>
+        <Harness />
+      </AppProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTestId('station').textContent).toBe('Delhi Central'));
+    expect(geminiService.fetchGuidance).not.toHaveBeenCalled();
+  });
+
   it('selectCurrentLocation updates station on GPS grant and reports friendly errors when denied or unsupported', async () => {
     vi.mocked(aqiService.fetchAQIByGeo).mockResolvedValueOnce(
       makeAQI('Bengaluru', 'Hebbal, Bengaluru', 88)

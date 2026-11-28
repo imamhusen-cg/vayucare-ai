@@ -16,8 +16,13 @@ import {
   persistProfile,
   loadCachedAQI,
   saveCachedAQI,
+  loadCachedGuidance,
+  saveCachedGuidance,
   loadSavedChat,
   persistChat,
+  loadSavedTheme,
+  persistTheme,
+  type ThemeMode,
 } from '../utils/storage';
 
 interface AppState {
@@ -33,18 +38,21 @@ interface AppState {
   guidanceError: string | null;
   activeTab: 'routine' | 'indoor' | 'sustainable';
   chatOpen: boolean;
+  theme: ThemeMode;
 }
 
 interface AppContextType extends AppState {
   setProfile: (profile: UserProfile) => void;
   loadPreset: (presetId: string) => void;
-  refreshAQI: () => void;
+  refreshAQI: (force?: boolean) => void;
   selectStation: (uid: number, stationCity?: string) => Promise<void>;
   selectCurrentLocation: () => Promise<void>;
   addChatMessage: (msg: ChatMessage) => void;
   clearChat: () => void;
   setActiveTab: (tab: 'routine' | 'indoor' | 'sustainable') => void;
   setChatOpen: (open: boolean) => void;
+  setTheme: (theme: ThemeMode) => void;
+  toggleTheme: () => void;
 }
 
 function isAbortError(err: unknown): boolean {
@@ -66,9 +74,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [guidanceError, setGuidanceError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'routine' | 'indoor' | 'sustainable'>('routine');
   const [chatOpen, setChatOpen] = useState(false);
+  const [theme, setThemeState] = useState<ThemeMode>(loadSavedTheme);
 
   const profileRef = useRef(profile);
   const aqiDataRef = useRef(aqiData);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    persistTheme(theme);
+  }, [theme]);
+
+  const setTheme = useCallback((next: ThemeMode) => {
+    setThemeState(next);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   useEffect(() => {
     profileRef.current = profile;
@@ -103,6 +125,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (reqId !== guidanceReqIdRef.current) return;
         setGuidanceData(guidance.data);
         setGuidanceSource(guidance.source);
+        saveCachedGuidance(targetProfile.city, targetProfile, guidance, data.aqi);
         setGuidanceError(null);
       } catch (err) {
         if (isAbortError(err) || reqId !== guidanceReqIdRef.current) return;
@@ -118,43 +141,57 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const refreshAQI = useCallback(async () => {
-    const activeProfile = profileRef.current;
-    aqiAbortRef.current?.abort();
-    const controller = new AbortController();
-    aqiAbortRef.current = controller;
-    const reqId = ++aqiReqIdRef.current;
+  const refreshAQI = useCallback(
+    async (force = false) => {
+      const activeProfile = profileRef.current;
+      aqiAbortRef.current?.abort();
+      const controller = new AbortController();
+      aqiAbortRef.current = controller;
+      const reqId = ++aqiReqIdRef.current;
 
-    // Instant load: immediately surface last-known city reading from localStorage while refreshing
-    const cached = loadCachedAQI(activeProfile.city);
-    if (cached) {
-      setAqiData(cached);
-    }
-
-    setIsLoadingAQI(true);
-    setAqiError(null);
-    lastFetchedCityRef.current = activeProfile.city;
-
-    try {
-      const data = await fetchAQI(activeProfile.city, controller.signal);
-      if (reqId !== aqiReqIdRef.current) return;
-      const freshData: AQIData = { ...data, cachedAt: undefined };
-      saveCachedAQI(activeProfile.city, freshData);
-      setAqiData(freshData);
-      await loadGuidance(profileRef.current, freshData);
-    } catch (err) {
-      if (isAbortError(err) || reqId !== aqiReqIdRef.current) return;
-      setAqiError(
-        cached
-          ? 'Could not refresh live telemetry — showing cached reading.'
-          : 'Could not load AQI data. Showing estimated values.'
-      );
-    } finally {
-      if (reqId === aqiReqIdRef.current) {
-        setIsLoadingAQI(false);
+      // Instant load: surface cached telemetry & cached guidance synchronously so screen never flashes
+      const cached = loadCachedAQI(activeProfile.city);
+      if (cached) {
+        setAqiData(cached);
       }
-    }
-  }, [loadGuidance]);
+      const cachedGuidance = loadCachedGuidance(activeProfile.city, activeProfile);
+      if (cachedGuidance) {
+        setGuidanceData(cachedGuidance.data);
+        setGuidanceSource(cachedGuidance.source);
+        setGuidanceError(null);
+      }
+
+      setIsLoadingAQI(true);
+      setAqiError(null);
+      lastFetchedCityRef.current = activeProfile.city;
+
+      try {
+        const data = await fetchAQI(activeProfile.city, controller.signal);
+        if (reqId !== aqiReqIdRef.current) return;
+        const freshData: AQIData = { ...data, cachedAt: undefined };
+        saveCachedAQI(activeProfile.city, freshData);
+        setAqiData(freshData);
+
+        const guidanceStillFresh =
+          !force && Boolean(cachedGuidance) && cachedGuidance?.cachedAqi === freshData.aqi;
+        if (!guidanceStillFresh) {
+          await loadGuidance(profileRef.current, freshData);
+        }
+      } catch (err) {
+        if (isAbortError(err) || reqId !== aqiReqIdRef.current) return;
+        setAqiError(
+          cached
+            ? 'Could not refresh live telemetry — showing cached reading.'
+            : 'Could not load AQI data. Showing estimated values.'
+        );
+      } finally {
+        if (reqId === aqiReqIdRef.current) {
+          setIsLoadingAQI(false);
+        }
+      }
+    },
+    [loadGuidance]
+  );
 
   const syncCityFromStation = useCallback((resolvedCity: string | undefined): UserProfile => {
     const currentProfile = profileRef.current;
@@ -297,20 +334,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refreshAQI();
   }, [profile.city, refreshAQI]);
 
-  // Update AI guidance when non-city household/commute options change (only if city didn't also just change)
+  // Update AI guidance when non-city household/commute options change (coalesced with short debounce)
   useEffect(() => {
     const currentAqi = aqiDataRef.current;
     if (!currentAqi || lastFetchedCityRef.current !== profile.city) return;
-    loadGuidance(profileRef.current, currentAqi, true);
-  }, [
-    profile.city,
-    profile.hasKids,
-    profile.hasSenior,
-    profile.hasRespiratoryIssues,
-    profile.commuteMode,
-    profile.hasAirPurifier,
-    loadGuidance,
-  ]);
+
+    const cachedGuidance = loadCachedGuidance(profile.city, profile);
+    if (cachedGuidance && cachedGuidance.cachedAqi === currentAqi.aqi) {
+      setGuidanceData(cachedGuidance.data);
+      setGuidanceSource(cachedGuidance.source);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      loadGuidance(profileRef.current, currentAqi, true);
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [profile, loadGuidance]);
 
   // Abort any pending requests on unmount
   useEffect(() => {
@@ -334,6 +374,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       guidanceError,
       activeTab,
       chatOpen,
+      theme,
       setProfile,
       loadPreset,
       refreshAQI,
@@ -343,6 +384,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearChat,
       setActiveTab,
       setChatOpen,
+      setTheme,
+      toggleTheme,
     }),
     [
       profile,
@@ -357,6 +400,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       guidanceError,
       activeTab,
       chatOpen,
+      theme,
       setProfile,
       loadPreset,
       refreshAQI,
@@ -364,6 +408,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       selectCurrentLocation,
       addChatMessage,
       clearChat,
+      setTheme,
+      toggleTheme,
     ]
   );
 

@@ -96,10 +96,10 @@ router.post('/guidance', async (req, res) => {
       {
         temperature: 0.4,
         topP: 0.95,
-        maxOutputTokens: 4096,
+        maxOutputTokens: 1400,
         responseMimeType: 'application/json',
       },
-      18000
+      9000
     );
 
     const text = response.data.candidates?.[0]?.content?.parts?.[0]?.text;

@@ -143,11 +143,17 @@ export function DiurnalAQIChart({
                   y1={y}
                   x2={svgWidth - padRight}
                   y2={y}
-                  stroke="#2A303C"
+                  stroke="rgb(var(--ink-700))"
                   strokeDasharray="3 3"
                   strokeWidth="1"
                 />
-                <text x={padLeft - 6} y={y + 3} textAnchor="end" fill="#9CA3AF" fontSize="11">
+                <text
+                  x={padLeft - 6}
+                  y={y + 3}
+                  textAnchor="end"
+                  fill="rgb(var(--ink-400))"
+                  fontSize="11"
+                >
                   {val}
                 </text>
               </g>
@@ -159,13 +165,13 @@ export function DiurnalAQIChart({
             y={padTop}
             width={safeWindowWidth}
             height={chartHeight}
-            fill="#1C2027"
+            fill="rgb(var(--ink-850))"
           />
 
           <path
             d={linePath}
             fill="none"
-            stroke="#38bdf8"
+            stroke="rgb(var(--accent-ink))"
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -176,8 +182,8 @@ export function DiurnalAQIChart({
               cx={points[currentHour].x}
               cy={points[currentHour].y}
               r="3.5"
-              fill="#38bdf8"
-              stroke="#0B0D10"
+              fill="rgb(var(--accent-ink))"
+              stroke="rgb(var(--ink-950))"
               strokeWidth="1.5"
             />
           )}
@@ -189,15 +195,15 @@ export function DiurnalAQIChart({
                 y1={padTop}
                 x2={activePoint.x}
                 y2={padTop + chartHeight}
-                stroke="#9CA3AF"
+                stroke="rgb(var(--ink-400))"
                 strokeWidth="1"
               />
               <circle
                 cx={activePoint.x}
                 cy={activePoint.y}
                 r="4.5"
-                fill="#F9FAFB"
-                stroke="#0369a1"
+                fill="rgb(var(--ink-100))"
+                stroke="rgb(var(--accent))"
                 strokeWidth="2"
               />
             </g>
@@ -212,7 +218,7 @@ export function DiurnalAQIChart({
                 x={pt.x}
                 y={svgHeight - 6}
                 textAnchor="middle"
-                fill="#9CA3AF"
+                fill="rgb(var(--ink-400))"
                 fontSize="11"
               >
                 {pt.timeLabel}

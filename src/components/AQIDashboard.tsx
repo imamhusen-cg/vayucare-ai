@@ -19,6 +19,16 @@ function AQISkeleton() {
   );
 }
 
+function getAQIBandClass(aqi: number): string {
+  if (!Number.isFinite(aqi)) return 'aqi-band-moderate';
+  if (aqi <= 50) return 'aqi-band-good';
+  if (aqi <= 100) return 'aqi-band-satisfactory';
+  if (aqi <= 200) return 'aqi-band-moderate';
+  if (aqi <= 300) return 'aqi-band-poor';
+  if (aqi <= 400) return 'aqi-band-very-poor';
+  return 'aqi-band-severe';
+}
+
 function getHeroAdviceLine(aqi: number, pm25: number | null): string {
   if (aqi <= 100 && pm25 !== null && pm25 > 15) {
     return 'Safe by Indian standard, above WHO guideline.';
@@ -63,7 +73,7 @@ export function AQIDashboard() {
       <section className="surface-card space-y-3" role="alert">
         <p className="text-body font-medium text-ink-100">Unable to load air quality data</p>
         <p className="text-caption text-ink-400">{aqiError}</p>
-        <button type="button" onClick={refreshAQI} className="btn-primary text-body">
+        <button type="button" onClick={() => refreshAQI(true)} className="btn-primary text-body">
           Retry
         </button>
       </section>
@@ -73,6 +83,7 @@ export function AQIDashboard() {
   if (!aqiData) return <AQISkeleton />;
 
   const cpcbCategory = getCPCBScaleCategory(aqi);
+  const aqiBandClass = `${getAQIColor(aqi)} ${getAQIBandClass(aqi)}`;
   const recordedTime = aqiData.stationRecordedAt || aqiData.lastUpdated;
   const ageHours = (nowMs - new Date(recordedTime).getTime()) / 3600000;
   const isStaleReading = Number.isFinite(ageHours) && ageHours >= 3;
@@ -95,7 +106,7 @@ export function AQIDashboard() {
           <span className="text-caption text-ink-300">{aqiError}</span>
           <button
             type="button"
-            onClick={refreshAQI}
+            onClick={() => refreshAQI(true)}
             className="text-caption font-medium text-accent-ink min-h-[44px] px-2 flex-shrink-0"
           >
             Retry
@@ -109,10 +120,10 @@ export function AQIDashboard() {
         </h2>
 
         <div className="flex items-baseline gap-3 flex-wrap">
-          <span className={`text-display font-semibold tabular-nums ${getAQIColor(aqi)}`}>
+          <span className={`text-display font-semibold tabular-nums ${aqiBandClass}`}>
             {animatedAQI}
           </span>
-          <span className={`text-body font-semibold ${getAQIColor(aqi)}`}>{cpcbCategory}</span>
+          <span className={`text-body font-semibold ${aqiBandClass}`}>{cpcbCategory}</span>
         </div>
 
         <p className="text-body text-ink-200">{adviceLine}</p>

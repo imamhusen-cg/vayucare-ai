@@ -1,4 +1,4 @@
-import { Wind, RefreshCw, MapPin, ChevronDown } from 'lucide-react';
+import { Wind, RefreshCw, MapPin, ChevronDown, Sun, Moon } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 interface HeaderProps {
@@ -6,7 +6,7 @@ interface HeaderProps {
 }
 
 export function Header({ onOpenLocationSheet }: HeaderProps) {
-  const { refreshAQI, isLoadingAQI, profile } = useApp();
+  const { refreshAQI, isLoadingAQI, profile, theme, toggleTheme } = useApp();
 
   return (
     <header className="sticky top-0 z-30 bg-ink-950/95 border-b border-ink-700 h-14">
@@ -24,7 +24,7 @@ export function Header({ onOpenLocationSheet }: HeaderProps) {
             className="min-h-[44px] px-3 rounded-lg bg-ink-850 hover:bg-ink-750 text-body text-ink-100 flex items-center gap-1.5 min-w-0 transition-colors"
           >
             <MapPin className="w-3.5 h-3.5 text-accent-ink flex-shrink-0" aria-hidden="true" />
-            <span className="truncate max-w-[130px] xs:max-w-[170px] text-caption font-medium">
+            <span className="truncate max-w-[120px] xs:max-w-[160px] text-caption font-medium">
               {profile.city}
             </span>
             <ChevronDown className="w-3.5 h-3.5 text-ink-400 flex-shrink-0" aria-hidden="true" />
@@ -32,7 +32,20 @@ export function Header({ onOpenLocationSheet }: HeaderProps) {
 
           <button
             type="button"
-            onClick={refreshAQI}
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="min-h-[44px] min-w-[44px] rounded-lg bg-ink-850 hover:bg-ink-750 text-ink-200 flex items-center justify-center transition-colors"
+          >
+            {theme === 'dark' ? (
+              <Sun className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <Moon className="w-4 h-4" aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => refreshAQI(true)}
             disabled={isLoadingAQI}
             aria-label="Refresh telemetry data"
             className="min-h-[44px] min-w-[44px] rounded-lg bg-ink-850 hover:bg-ink-750 text-ink-200 flex items-center justify-center transition-colors disabled:opacity-50"

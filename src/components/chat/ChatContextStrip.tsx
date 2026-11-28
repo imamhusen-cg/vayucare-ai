@@ -7,6 +7,16 @@ interface ChatContextStripProps {
   profile: UserProfile;
 }
 
+function getAQIBandClass(aqi: number): string {
+  if (!Number.isFinite(aqi)) return 'aqi-band-moderate';
+  if (aqi <= 50) return 'aqi-band-good';
+  if (aqi <= 100) return 'aqi-band-satisfactory';
+  if (aqi <= 200) return 'aqi-band-moderate';
+  if (aqi <= 300) return 'aqi-band-poor';
+  if (aqi <= 400) return 'aqi-band-very-poor';
+  return 'aqi-band-severe';
+}
+
 /**
  * Quiet context strip summarizing current location, AQI, data freshness, and commute mode.
  */
@@ -34,7 +44,9 @@ export function ChatContextStrip({ aqiData, profile }: ChatContextStripProps) {
     <div className="px-4 py-2.5 bg-ink-900 border-b border-ink-700 text-caption text-ink-400 flex flex-wrap items-center gap-x-2 gap-y-1 flex-shrink-0">
       <span className="text-ink-100 font-medium">{aqiData.city}</span>
       <span>·</span>
-      <span className={`font-semibold tabular-nums ${getAQIColor(aqiNum)}`}>
+      <span
+        className={`font-semibold tabular-nums ${getAQIColor(aqiNum)} ${getAQIBandClass(aqiNum)}`}
+      >
         AQI {aqiNum} ({getCPCBScaleCategory(aqiNum)})
       </span>
       <span>·</span>

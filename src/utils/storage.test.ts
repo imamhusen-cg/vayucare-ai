@@ -5,10 +5,14 @@ import {
   persistProfile,
   loadCachedAQI,
   saveCachedAQI,
+  loadCachedGuidance,
+  saveCachedGuidance,
   loadSavedChat,
   persistChat,
+  loadSavedTheme,
+  persistTheme,
 } from './storage';
-import type { AQIData, ChatMessage } from '../types';
+import type { AQIData, ChatMessage, GuidanceResponse } from '../types';
 
 describe('LocalStorage State Persistence Utilities', () => {
   beforeEach(() => {
@@ -66,5 +70,58 @@ describe('LocalStorage State Persistence Utilities', () => {
     const restored = loadSavedChat();
     expect(restored).toHaveLength(20);
     expect(restored[0].text).toBe('Message 5');
+  });
+
+  it('persists light/dark theme preference and structured guidance cache cleanly', () => {
+    expect(loadSavedTheme()).toBe('dark');
+    persistTheme('light');
+    expect(loadSavedTheme()).toBe('light');
+
+    const sampleGuidance: GuidanceResponse = {
+      status: 'ok',
+      source: 'Rules',
+      data: {
+        summary: { alertLevel: 'moderate', headline: 'Moderate', mainRisk: 'PM2.5' },
+        routinePlanner: {
+          morning: {
+            timeWindow: '6-9 AM',
+            recommendation: 'Stay in',
+            actions: ['Close windows'],
+            maskRequired: true,
+            outdoorSafe: false,
+          },
+          afternoon: {
+            timeWindow: '12-4 PM',
+            recommendation: 'Brief errands',
+            actions: [],
+            maskRequired: false,
+            outdoorSafe: true,
+          },
+          evening: {
+            timeWindow: '5-9 PM',
+            recommendation: 'Avoid traffic',
+            actions: [],
+            maskRequired: true,
+            outdoorSafe: false,
+          },
+          commuteAdvice: 'Use AC',
+          errandBundling: 'Midday',
+        },
+        indoorAQ: {
+          windowStrategy: 'Ventilate midday',
+          purifierAdvice: 'Wet mop',
+          zeroCostTips: [],
+          kitchenTips: [],
+          plantSuggestions: [],
+        },
+        sustainableAlternatives: [],
+        vulnerableGroupAlerts: { children: null, seniors: null, respiratory: null },
+      },
+    };
+
+    saveCachedGuidance('Delhi', defaultProfile, sampleGuidance, 160);
+    const cached = loadCachedGuidance('delhi', defaultProfile);
+    expect(cached?.cachedAqi).toBe(160);
+    expect(cached?.data.summary.headline).toBe('Moderate');
   });
 });

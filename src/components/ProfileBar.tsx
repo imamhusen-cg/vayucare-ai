@@ -33,6 +33,8 @@ export function ProfileBar({ onClose }: ProfileBarProps) {
     loadPreset,
     isLocating,
     isLoadingAQI,
+    theme,
+    setTheme,
   } = useApp();
   const [demoOpen, setDemoOpen] = useState(false);
 
@@ -146,6 +148,35 @@ export function ProfileBar({ onClose }: ProfileBarProps) {
                 >
                   <span className="w-5 h-5 rounded-full bg-white block" />
                 </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Appearance (Dark / Light theme) */}
+      <div className="border-t border-ink-700 pt-4 space-y-2.5">
+        <span id="appearance-label" className="text-caption font-medium text-ink-300 block">
+          Appearance
+        </span>
+        <div
+          role="group"
+          aria-labelledby="appearance-label"
+          className="grid grid-cols-2 bg-ink-950 rounded-lg p-1 gap-1"
+        >
+          {(['dark', 'light'] as const).map((mode) => {
+            const isSelected = theme === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setTheme(mode)}
+                className={`min-h-[44px] px-3 rounded-md text-caption font-medium transition-colors capitalize ${
+                  isSelected ? 'bg-accent text-white' : 'text-ink-400 hover:text-ink-200'
+                }`}
+              >
+                {mode}
               </button>
             );
           })}

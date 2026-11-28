@@ -22,15 +22,15 @@ export function DailyGuidanceSection() {
   const { guidanceData, isLoadingGuidance, guidanceError, aqiData, profile, refreshAQI } = useApp();
   const [careOpen, setCareOpen] = useState(false);
 
-  if (isLoadingGuidance) {
+  if (isLoadingGuidance && !guidanceData) {
     return <GuidanceSkeleton message="Loading daily routine guidance..." cardCount={3} />;
   }
 
-  if (guidanceError) {
+  if (guidanceError && !guidanceData) {
     return (
       <section className="surface-card space-y-2" role="alert">
         <p className="text-body text-ink-200">{guidanceError}</p>
-        <button type="button" onClick={refreshAQI} className="btn-secondary text-body">
+        <button type="button" onClick={() => refreshAQI(true)} className="btn-secondary text-body">
           Retry
         </button>
       </section>
@@ -92,9 +92,12 @@ export function DailyGuidanceSection() {
       className="border-t border-ink-700 pt-4 space-y-4"
     >
       <div className="space-y-1">
-        <h3 id="daily-guidance-heading" className="text-body font-semibold text-ink-100">
-          Daily routine
-        </h3>
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 id="daily-guidance-heading" className="text-body font-semibold text-ink-100">
+            Daily routine
+          </h3>
+          {isLoadingGuidance && <span className="text-caption text-ink-400">Updating...</span>}
+        </div>
         <p className="text-caption text-ink-400">{guidanceData.summary.headline}</p>
       </div>
 

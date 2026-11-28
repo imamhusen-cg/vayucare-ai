@@ -1,8 +1,86 @@
-import type { AQIData, ChatMessage, UserProfile } from '../types';
+import type { AQIData, ChatMessage, GuidanceResponse, UserProfile } from '../types';
+
+export type ThemeMode = 'dark' | 'light';
 
 const STORAGE_KEY = 'vayucare_profile';
 const AQI_CACHE_PREFIX = 'vayucare_aqi_cache_v1:';
+const GUIDANCE_CACHE_PREFIX = 'vayucare_guidance_cache_v1:';
 const CHAT_STORAGE_KEY = 'vayucare_chat_v1';
+const THEME_STORAGE_KEY = 'vayucare_theme';
+
+/**
+ * Loads persisted theme preference ('dark' | 'light'), defaulting to 'dark'.
+ */
+export function loadSavedTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+/**
+ * Persists theme preference into localStorage safely.
+ */
+export function persistTheme(theme: ThemeMode): void {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
+
+function buildGuidanceCacheKey(city: string, profile: UserProfile): string {
+  return `${GUIDANCE_CACHE_PREFIX}${city.trim().toLowerCase()}:${profile.commuteMode}:${
+    profile.hasKids ? 1 : 0
+  }${profile.hasSenior ? 1 : 0}${profile.hasRespiratoryIssues ? 1 : 0}${
+    profile.hasAirPurifier ? 1 : 0
+  }`;
+}
+
+/**
+ * Reads cached structured guidance for the city & household flags (20 min TTL) for zero-flash loads.
+ */
+export function loadCachedGuidance(
+  city: string,
+  profile: UserProfile
+): (GuidanceResponse & { cachedAqi?: number; cachedAtMs?: number }) | null {
+  try {
+    const raw = localStorage.getItem(buildGuidanceCacheKey(city, profile));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as GuidanceResponse & {
+      cachedAqi?: number;
+      cachedAtMs?: number;
+    };
+    if (!parsed?.data?.routinePlanner) return null;
+    if (typeof parsed.cachedAtMs === 'number' && Date.now() - parsed.cachedAtMs > 20 * 60 * 1000) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Saves structured guidance into localStorage for instant SWR reloads and city switching.
+ */
+export function saveCachedGuidance(
+  city: string,
+  profile: UserProfile,
+  guidance: GuidanceResponse,
+  aqi?: number
+): void {
+  try {
+    localStorage.setItem(
+      buildGuidanceCacheKey(city, profile),
+      JSON.stringify({ ...guidance, cachedAqi: aqi, cachedAtMs: Date.now() })
+    );
+  } catch {
+    // Ignore storage quota or private-mode restrictions
+  }
+}
 
 export const defaultProfile: UserProfile = {
   city: 'Delhi',

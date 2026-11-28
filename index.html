@@ -7,6 +7,12 @@
     <meta name="description" content="VayuCare AI — GenAI-powered Urban Air Quality Assistant for Indian families" />
     <meta name="theme-color" content="#0369a1" />
     <title>VayuCare AI — Urban Atmospheric Health Intelligence</title>
+    <script>
+      try {
+        var t = localStorage.getItem('vayucare_theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

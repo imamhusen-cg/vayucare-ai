@@ -115,6 +115,11 @@ describe('Core UI Components', () => {
     expect(screen.queryByText(/CPCB Feed/i)).toBeNull();
     expect(screen.queryByLabelText(/copilot/i)).toBeNull();
 
+    fireEvent.click(screen.getByLabelText('Switch to light mode'));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    fireEvent.click(screen.getByLabelText('Switch to dark mode'));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+
     fireEvent.click(screen.getByLabelText(/Change location/i));
     expect(onOpenLocation).toHaveBeenCalledTimes(1);
 

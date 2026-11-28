@@ -1,4 +1,5 @@
 // @ts-check
+const https = require('https');
 const express = require('express');
 /** @type {import('axios').AxiosStatic} */
 const axios = /** @type {never} */ (require('axios'));
@@ -15,13 +16,16 @@ const {
 
 const router = express.Router();
 
+const waqiAgent = new https.Agent({ keepAlive: true, maxSockets: 20 });
+
 const waqiClient = axios.create({
   baseURL: 'https://api.waqi.info',
-  timeout: 8000,
+  timeout: 5500,
+  httpsAgent: waqiAgent,
 });
 
-// Cache live WAQI station & search responses for 3 minutes (CPCB updates hourly)
-const aqiCache = new BoundedTTLCache(120, 3 * 60 * 1000);
+// Cache live WAQI station & search responses for 5 minutes (CPCB updates hourly)
+const aqiCache = new BoundedTTLCache(120, 5 * 60 * 1000);
 
 // GET /api/aqi/geo?lat=:lat&lng=:lng — Fetch nearest monitoring station by GPS coordinates
 router.get('/geo', async (req, res) => {
@@ -160,26 +164,38 @@ router.get('/city', async (req, res) => {
   if (cached) return res.json(cached);
 
   try {
-    const searchRes = await waqiClient.get('/search/', { params: { keyword: city, token } });
-    const rawList = searchRes.data?.data || [];
-    const cityMatchedStations = filterAndRankIndianStations(rawList, cityLower, city, 5);
+    // Query Indian search list and direct city endpoint in parallel to cut round-trip latency
+    const [searchSettled, directSettled] = await Promise.allSettled([
+      waqiClient.get('/search/', { params: { keyword: city, token } }),
+      waqiClient.get(`/feed/india/${encodeURIComponent(cityLower)}/`, {
+        params: { token },
+        timeout: 4500,
+      }),
+    ]);
 
+    const rawList =
+      searchSettled.status === 'fulfilled' ? searchSettled.value.data?.data || [] : [];
+    const cityMatchedStations = filterAndRankIndianStations(rawList, cityLower, city, 5);
     const candidate = cityMatchedStations[0];
+
     if (candidate) {
-      const feedRes = await waqiClient.get(`/feed/@${candidate.uid}/`, { params: { token } });
-      if (feedRes.data?.status === 'ok') {
-        const payload = formatStationData(feedRes.data.data, city);
-        aqiCache.set(cacheKey, payload);
-        return res.json(payload);
+      try {
+        const feedRes = await waqiClient.get(`/feed/@${candidate.uid}/`, {
+          params: { token },
+          timeout: 4500,
+        });
+        if (feedRes.data?.status === 'ok') {
+          const payload = formatStationData(feedRes.data.data, city);
+          aqiCache.set(cacheKey, payload);
+          return res.json(payload);
+        }
+      } catch {
+        // Fall through cleanly to already-fetched direct endpoint response
       }
     }
 
-    const directRes = await waqiClient
-      .get(`/feed/india/${encodeURIComponent(cityLower)}/`, { params: { token }, timeout: 5000 })
-      .catch(() => null);
-
-    if (directRes?.data?.status === 'ok') {
-      const payload = formatStationData(directRes.data.data, city);
+    if (directSettled.status === 'fulfilled' && directSettled.value?.data?.status === 'ok') {
+      const payload = formatStationData(directSettled.value.data.data, city);
       aqiCache.set(cacheKey, payload);
       return res.json(payload);
     }
