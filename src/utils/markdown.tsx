@@ -22,10 +22,7 @@ export function formatInlineCopilotMarkdown(text: string): ReactNode[] {
     }
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
       return (
-        <span
-          key={i}
-          className="font-mono text-[11px] px-1 py-0.5 rounded bg-ink-850 text-accent border border-ink-100/[0.08]"
-        >
+        <span key={i} className="text-caption px-1.5 py-0.5 rounded bg-ink-850 text-accent-ink">
           {part.slice(1, -1)}
         </span>
       );
@@ -40,13 +37,7 @@ function renderFormattedLines(text: string, variant: 'copilot' | 'whatsapp'): Re
   const isWhatsApp = variant === 'whatsapp';
 
   return (
-    <div
-      className={
-        isWhatsApp
-          ? 'space-y-2 font-sans text-xs sm:text-[13px] leading-relaxed text-ink-200'
-          : 'space-y-2 font-sans text-xs leading-relaxed text-ink-200'
-      }
-    >
+    <div className="space-y-2 text-body text-ink-200">
       {lines.map((line, idx) => {
         const trimmed = line.trim();
         if (!trimmed) return <div key={idx} className="h-1" />;
@@ -58,7 +49,7 @@ function renderFormattedLines(text: string, variant: 'copilot' | 'whatsapp'): Re
             return (
               <div
                 key={idx}
-                className="font-semibold text-accent text-xs sm:text-sm tracking-tight pt-1 pb-0.5 border-b border-ink-100/[0.06] first:pt-0"
+                className="font-semibold text-accent-ink text-body pt-1 pb-1 border-b border-ink-700 first:pt-0"
               >
                 {trimmed.slice(1, -1)}
               </div>
@@ -67,10 +58,7 @@ function renderFormattedLines(text: string, variant: 'copilot' | 'whatsapp'): Re
 
           if (trimmed.startsWith('—') || trimmed.startsWith('--')) {
             return (
-              <div
-                key={idx}
-                className="text-[11px] text-ink-400 italic pt-2 border-t border-ink-100/[0.08]"
-              >
+              <div key={idx} className="text-caption text-ink-400 pt-2 border-t border-ink-700">
                 {formatInlineCopilotMarkdown(trimmed)}
               </div>
             );
@@ -83,7 +71,7 @@ function renderFormattedLines(text: string, variant: 'copilot' | 'whatsapp'): Re
           return (
             <div
               key={idx}
-              className="font-semibold text-ink-100 text-xs tracking-tight text-accent pt-1.5 border-t border-ink-100/[0.06] first:border-0 first:pt-0"
+              className="font-semibold text-ink-100 text-body pt-1.5 border-t border-ink-700 first:border-0 first:pt-0"
             >
               {formatInlineCopilotMarkdown(cleanHeading)}
             </div>
@@ -98,19 +86,18 @@ function renderFormattedLines(text: string, variant: 'copilot' | 'whatsapp'): Re
         if (isBullet) {
           const content = trimmed.replace(bulletPattern, '');
           return (
-            <div
-              key={idx}
-              className={`flex items-start gap-2 ${isWhatsApp ? 'pl-0.5 text-ink-200' : 'pl-1'}`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0 ${isWhatsApp ? 'bg-emerald-400' : 'bg-accent'}`}
-              />
+            <div key={idx} className="flex items-start gap-2 pl-1 text-caption text-ink-200">
+              <span className="w-1.5 h-1.5 rounded-full bg-ink-400 mt-1.5 flex-shrink-0" />
               <div className="flex-1">{formatInlineCopilotMarkdown(content)}</div>
             </div>
           );
         }
 
-        return <div key={idx}>{formatInlineCopilotMarkdown(trimmed)}</div>;
+        return (
+          <div key={idx} className="text-caption text-ink-200">
+            {formatInlineCopilotMarkdown(trimmed)}
+          </div>
+        );
       })}
     </div>
   );

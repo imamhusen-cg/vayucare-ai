@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { AppProvider } from '../context/AppContext';
-import { PresetBanner } from './PresetBanner';
-import { IndoorTab } from './tabs/IndoorTab';
 import { AQIDashboard } from './AQIDashboard';
 import { AdvisoryModal } from './AdvisoryModal';
 import { ActionImpactCard } from './ActionImpactCard';
 import { Header } from './Header';
-import { ChatDrawer } from './ChatDrawer';
+import { DailyGuidanceSection } from './tabs/DailyGuidanceSection';
+import { PollutantDetailsExpander } from './dashboard/PollutantDetailsExpander';
+import { CalculationExpander } from './dashboard/CalculationExpander';
 import * as aqiService from '../services/aqiService';
 import * as geminiService from '../services/geminiService';
 import type { AQIData, GuidanceResponse } from '../types';
@@ -28,51 +28,63 @@ const mockAQI: AQIData = {
   dominentPol: 'pm25',
   stationName: 'Anand Vihar, Delhi',
   lastUpdated: new Date().toISOString(),
-  source: 'CPCB',
+  source: 'CPCB / State Pollution Control Board (India)',
   aqiCategory: 'Poor',
   isDemoData: false,
 };
 
-function makeGuidance(windowStrategy: string): GuidanceResponse {
+function makeGuidance(): GuidanceResponse {
   return {
     status: 'ok',
-    source: 'CPCB Rules',
+    source: 'Google Gemini (gemini-3.5-flash-lite)',
     data: {
-      summary: { alertLevel: 'poor', headline: 'Poor air quality', mainRisk: 'High PM2.5' },
+      summary: {
+        alertLevel: 'poor',
+        headline: 'Poor air quality across Delhi today.',
+        mainRisk: 'Elevated PM2.5.',
+      },
       routinePlanner: {
         morning: {
-          timeWindow: '6-9 AM',
-          recommendation: 'Stay indoors. Wear N95.',
-          actions: [],
+          timeWindow: '6:00 AM – 9:00 AM',
+          recommendation: 'Avoid outdoor cardio.',
+          actions: ['Stretch indoors', 'Wear N95 if stepping out', 'Extra ignored third bullet'],
           maskRequired: true,
           outdoorSafe: false,
         },
         afternoon: {
-          timeWindow: '12-4 PM',
-          recommendation: 'Short errands only. Mask up.',
-          actions: [],
+          timeWindow: '12:00 PM – 4:00 PM',
+          recommendation: 'Best window outside.',
+          actions: ['Bundle quick errands'],
           maskRequired: true,
           outdoorSafe: false,
         },
         evening: {
-          timeWindow: '5-9 PM',
-          recommendation: 'Keep sealed. Run purifier.',
-          actions: [],
+          timeWindow: '5:00 PM – 9:00 PM',
+          recommendation: 'Evening traffic peaks.',
+          actions: ['Close roadside windows', 'Avoid balcony walks'],
           maskRequired: true,
           outdoorSafe: false,
         },
-        commuteAdvice: 'Use enclosed transit.',
+        commuteAdvice: 'Keep car cabin recirculation enabled.',
         errandBundling: 'Bundle midday.',
       },
       indoorAQ: {
-        windowStrategy,
-        purifierAdvice:
-          'Run HEPA purifier continuously in bedrooms and keep exterior doors sealed.',
+        windowStrategy: 'Keep exterior doors sealed except brief midday cross-ventilation.',
+        purifierAdvice: 'Wet mop twice daily and keep kitchen exhaust running.',
         zeroCostTips: ['Wet mop floors twice daily'],
         kitchenTips: ['Run chimney before cooking'],
-        plantSuggestions: ['Snake Plant (Formaldehyde filter)'],
+        plantSuggestions: ['Snake Plant (Indoor greenery)'],
       },
-      sustainableAlternatives: [],
+      sustainableAlternatives: [
+        {
+          action: 'Switch to enclosed transit',
+          category: 'transport',
+          healthImpact: 'Reduces roadside inhalation.',
+          envImpact: 'Lowers tailpipe emissions.',
+          difficulty: 'easy',
+          urgency: 'today',
+        },
+      ],
       vulnerableGroupAlerts: { children: null, seniors: null, respiratory: null },
     },
   };
@@ -82,9 +94,7 @@ describe('Core UI Components', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.mocked(aqiService.fetchAQI).mockResolvedValue(mockAQI);
-    vi.mocked(geminiService.fetchGuidance).mockResolvedValue(
-      makeGuidance('Do not open windows during severe smog episodes today. Seal all gaps.')
-    );
+    vi.mocked(geminiService.fetchGuidance).mockResolvedValue(makeGuidance());
     vi.mocked(geminiService.generateAdvisory).mockRejectedValue(new Error('offline'));
   });
 
@@ -93,35 +103,35 @@ describe('Core UI Components', () => {
     vi.clearAllMocks();
   });
 
-  it('PresetBanner highlights preset only when full profile matches', async () => {
+  it('Header displays minimal controls without CPCB FEED badge and triggers location sheet & sync', async () => {
+    const onOpenLocation = vi.fn();
     render(
       <AppProvider>
-        <PresetBanner />
+        <Header onOpenLocationSheet={onOpenLocation} />
       </AppProvider>
     );
 
-    const kolkataBtn = screen.getByText('Kolkata outdoor cyclist').closest('button')!;
-    expect(kolkataBtn.className).not.toContain('bg-accent/15');
+    expect(screen.getByText('VayuCare')).toBeTruthy();
+    expect(screen.queryByText(/CPCB Feed/i)).toBeNull();
+    expect(screen.queryByLabelText(/copilot/i)).toBeNull();
 
-    fireEvent.click(kolkataBtn);
+    fireEvent.click(screen.getByLabelText(/Change location/i));
+    expect(onOpenLocation).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByLabelText('Refresh telemetry data'));
     await waitFor(() => {
-      expect(kolkataBtn.className).toContain('bg-accent/15');
+      expect(vi.mocked(aqiService.fetchAQI)).toHaveBeenCalled();
     });
   });
 
-  it('IndoorTab does not misclassify negative window phrasing as ventilation permitted', async () => {
-    render(
-      <AppProvider>
-        <IndoorTab />
-      </AppProvider>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Keep Windows Sealed')).toBeTruthy();
+  it('AQIDashboard renders clean Hero, single CPCB caption, resolves Satisfactory+WHO mixed message, and shows Retry on error', async () => {
+    vi.mocked(aqiService.fetchAQI).mockResolvedValueOnce({
+      ...mockAQI,
+      aqi: 82,
+      aqiCategory: 'Satisfactory',
+      pm25: 50,
     });
-  });
 
-  it('AQIDashboard renders telemetry and switches to Nearby Stations view', async () => {
     render(
       <AppProvider>
         <AQIDashboard />
@@ -130,11 +140,102 @@ describe('Core UI Components', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Anand Vihar, Delhi')).toBeTruthy();
-      expect(screen.getAllByText('Poor').length).toBeGreaterThan(0);
+      expect(screen.getByText('Satisfactory')).toBeTruthy();
+      expect(screen.getByText('Safe by Indian standard, above WHO guideline.')).toBeTruthy();
+      expect(screen.getByText(/Updated .* · CPCB/)).toBeTruthy();
+    });
+    expect(screen.queryByText(/IND-AQI/i)).toBeNull();
+    expect(screen.queryByText(/Live station telemetry/i)).toBeNull();
+
+    cleanup();
+    localStorage.clear();
+    vi.mocked(aqiService.fetchAQI).mockRejectedValueOnce(new Error('Network down'));
+    render(
+      <AppProvider>
+        <AQIDashboard />
+      </AppProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeTruthy();
+      expect(screen.getByText('Retry')).toBeTruthy();
+    });
+  });
+
+  it('ActionImpactCard renders one plain sentence per move and empty state when optimized', () => {
+    const unprotected = {
+      city: 'Delhi',
+      hasKids: false,
+      hasSenior: false,
+      hasRespiratoryIssues: false,
+      commuteMode: 'Cycle' as const,
+      hasAirPurifier: false,
+    };
+
+    const { rerender } = render(<ActionImpactCard profile={unprotected} aqiData={mockAQI} />);
+    expect(screen.getByText('Biggest moves for you today')).toBeTruthy();
+    expect(screen.getByText(/A purifier cuts your exposure by about/i)).toBeTruthy();
+    expect(screen.queryByText(/Model estimate/i)).toBeNull();
+
+    rerender(
+      <ActionImpactCard
+        profile={{ ...unprotected, hasAirPurifier: true, commuteMode: 'Work From Home' }}
+        aqiData={mockAQI}
+      />
+    );
+    expect(
+      screen.getByText(/You're already using the top protective steps for your profile/i)
+    ).toBeTruthy();
+  });
+
+  it('PollutantDetailsExpander and CalculationExpander start collapsed and reveal details on demand', () => {
+    const profile = {
+      city: 'Delhi',
+      hasKids: true,
+      hasSenior: false,
+      hasRespiratoryIssues: false,
+      commuteMode: 'Car with AC' as const,
+      hasAirPurifier: false,
+    };
+
+    render(
+      <>
+        <PollutantDetailsExpander aqiData={mockAQI} />
+        <CalculationExpander aqiData={mockAQI} profile={profile} />
+      </>
+    );
+
+    expect(screen.queryByText('104.0 μg/m³')).toBeNull();
+    expect(screen.queryByText(/Baseline unprotected dose/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    expect(screen.getByText('104.0 μg/m³')).toBeTruthy();
+    expect(screen.getByText('48.0 μg/m³')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'How is this calculated?' }));
+    expect(screen.getByText(/Baseline unprotected dose/i)).toBeTruthy();
+    expect(screen.getByText(/Berkeley Earth equivalence/i)).toBeTruthy();
+  });
+
+  it('DailyGuidanceSection displays Morning, Midday, Evening caution once each (max 2 bullets) without guidance engine banner', async () => {
+    render(
+      <AppProvider>
+        <DailyGuidanceSection />
+      </AppProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Morning')).toBeTruthy();
+      expect(screen.getByText('Midday')).toBeTruthy();
+      expect(screen.getByText('Evening caution')).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByText('Nearby Stations'));
-    expect(screen.getByText('Airshed Radar Map')).toBeTruthy();
+    expect(screen.queryByText(/Guidance engine:/i)).toBeNull();
+    expect(screen.queryByText('Extra ignored third bullet')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Indoor air & longer-term swaps/i }));
+    expect(screen.getByText(/Keep exterior doors sealed/i)).toBeTruthy();
+    expect(screen.getByText(/Switch to enclosed transit/i)).toBeTruthy();
   });
 
   it('AdvisoryModal loads fallback bulletin, switches to Hindi, and closes on Escape', async () => {
@@ -156,70 +257,5 @@ describe('Core UI Components', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('ActionImpactCard ranks counterfactual dose savings and shows empty state when optimized', () => {
-    const unprotected = {
-      city: 'Delhi',
-      hasKids: false,
-      hasSenior: false,
-      hasRespiratoryIssues: false,
-      commuteMode: 'Cycle' as const,
-      hasAirPurifier: false,
-    };
-
-    const { rerender } = render(<ActionImpactCard profile={unprotected} aqiData={mockAQI} />);
-    expect(screen.getByText('Biggest moves for you today')).toBeTruthy();
-    expect(screen.getByText('Model estimate')).toBeTruthy();
-    expect(screen.getByText('How is this calculated?')).toBeTruthy();
-
-    rerender(
-      <ActionImpactCard
-        profile={{ ...unprotected, hasAirPurifier: true, commuteMode: 'Work From Home' }}
-        aqiData={mockAQI}
-      />
-    );
-    expect(screen.getByText(/You're already doing the top protective actions/i)).toBeTruthy();
-  });
-
-  it('Header renders brand, city badge, GPS locate and Sync buttons', async () => {
-    render(
-      <AppProvider>
-        <Header />
-      </AppProvider>
-    );
-
-    expect(screen.getByText('VayuCare')).toBeTruthy();
-    const syncBtn = screen.getByLabelText('Refresh telemetry data');
-    fireEvent.click(syncBtn);
-    await waitFor(() => {
-      expect(vi.mocked(aqiService.fetchAQI)).toHaveBeenCalled();
-    });
-  });
-
-  it('ChatDrawer opens via copilot toggle and renders smart prompt chips', async () => {
-    const { useApp } = await import('../context/AppContext');
-    function ChatHarness() {
-      const { setChatOpen } = useApp();
-      return (
-        <>
-          <button type="button" onClick={() => setChatOpen(true)}>
-            Open Drawer
-          </button>
-          <ChatDrawer />
-        </>
-      );
-    }
-
-    render(
-      <AppProvider>
-        <ChatHarness />
-      </AppProvider>
-    );
-
-    fireEvent.click(screen.getByText('Open Drawer'));
-    await waitFor(() => {
-      expect(screen.getByText('Outdoor safety for children')).toBeTruthy();
-    });
   });
 });

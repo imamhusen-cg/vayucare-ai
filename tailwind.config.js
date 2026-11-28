@@ -1,76 +1,46 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     screens: {
-      xs: '420px',
+      xs: '360px',
       sm: '640px',
       md: '768px',
       lg: '1024px',
       xl: '1280px',
-      '2xl': '1536px',
     },
     extend: {
       colors: {
         ink: {
-          950: '#06090F', // Obsidian canvas
-          900: 'rgba(15, 23, 36, 0.72)', // Frosted glass card surface
-          850: 'rgba(21, 29, 44, 0.65)', // Inset / subcard surface
-          800: '#161e2e', // Raised surface / input
-          750: '#1d273a',
-          700: '#253248', // Quiet border
-          600: '#344460', // Subtle hover border
-          500: '#64748b', // Muted text and icons
-          400: '#94a3b8', // Secondary text
-          300: '#cbd5e1',
-          200: '#e2e8f0',
-          100: '#f8fafc', // Primary crisp text
+          950: '#0B0D10', // Canvas background
+          900: '#14171C', // Surface level 1
+          850: '#1C2027', // Surface level 2
+          800: '#1C2027', // Alias for level 2 inputs/buttons
+          750: '#242933',
+          700: '#2A303C', // Thin hairline border
+          600: '#374151',
+          500: '#9CA3AF', // ≥ 4.5:1 muted/caption gray
+          400: '#9CA3AF', // Secondary caption text (6.5:1 on #14171C)
+          300: '#D1D5DB',
+          200: '#E5E7EB',
+          100: '#F9FAFB', // Primary crisp text
         },
         accent: {
-          DEFAULT: '#38bdf8',
-          hover: '#0ea5e9',
-          muted: '#0284c7',
+          DEFAULT: '#0369a1', // Primary blue accent (buttons/fills with white text: 5.94:1)
+          hover: '#0284c7',
+          ink: '#38bdf8', // High-contrast blue text/icons on dark surfaces (9.5:1)
+          muted: '#075985',
         },
-        aqi: {
-          good: '#4cc38a',
-          moderate: '#eab308',
-          sensitive: '#f97316',
-          unhealthy: '#e5484d',
-          veryUnhealthy: '#a855f7',
-          hazardous: '#991b1b',
-        },
-        vayu: {
-          50:  '#f0f9ff',
-          100: '#e0f2fe',
-          200: '#bae6fd',
-          300: '#7dd3fc',
-          400: '#38bdf8',
-          500: '#0ea5e9',
-          600: '#0284c7',
-          700: '#0369a1',
-          800: '#075985',
-          900: '#0c4a6e',
-        }
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
       },
-      borderRadius: {
-        '2xl': '16px',
-        'xl': '12px',
-        'lg': '10px',
-        'md': '8px',
-        'sm': '6px',
+      fontSize: {
+        display: ['3.25rem', { lineHeight: '1', letterSpacing: '-0.03em' }],
+        body: ['0.9375rem', { lineHeight: '1.5' }],
+        caption: ['0.75rem', { lineHeight: '1.4' }],
       },
-      boxShadow: {
-        'subtle': '0 1px 2px rgba(0, 0, 0, 0.3)',
-        'panel': '0 8px 32px rgba(0, 0, 0, 0.45)',
-      }
     },
   },
   plugins: [],
-}
+};

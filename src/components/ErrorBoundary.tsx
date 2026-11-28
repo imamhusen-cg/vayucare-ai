@@ -39,27 +39,26 @@ export class ErrorBoundary extends Component<Props, State> {
         <div
           role="alert"
           aria-live="assertive"
-          className="min-h-[280px] p-6 rounded-2xl bg-ink-900 border border-rose-500/30 flex flex-col items-center justify-center text-center space-y-4 max-w-lg mx-auto my-8 shadow-2xl"
+          className="surface-card max-w-lg mx-auto my-8 text-center space-y-4"
         >
-          <div className="w-12 h-12 rounded-full bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400">
-            <AlertTriangle className="w-6 h-6" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="text-lg font-semibold text-ink-100">Something went wrong</h2>
-            <p className="text-xs text-ink-400 max-w-sm">
+          <div className="flex flex-col items-center gap-2">
+            <AlertTriangle className="w-5 h-5 text-ink-400" aria-hidden="true" />
+            <h2 className="text-body font-semibold text-ink-100">Something went wrong</h2>
+            <p className="text-caption text-ink-400 max-w-sm">
               An unexpected error occurred while rendering atmospheric telemetry.
             </p>
           </div>
           {this.state.error?.message && (
-            <p className="text-[11px] font-mono text-rose-400/90 bg-rose-950/40 px-3 py-1.5 rounded-lg border border-rose-500/15 max-w-xs truncate">
+            <p className="text-caption text-ink-400 bg-ink-850 px-3 py-2 rounded-lg border border-ink-700 break-words">
               {this.state.error.message}
             </p>
           )}
           <button
+            type="button"
             onClick={this.handleReset}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-accent text-ink-950 font-medium text-xs hover:bg-accent/90 transition-colors focus-visible:ring-2 focus-visible:ring-accent"
+            className="btn-primary text-body gap-2 mx-auto"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
             Try Again
           </button>
         </div>

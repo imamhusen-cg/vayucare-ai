@@ -1,64 +1,43 @@
-import { Wind, RefreshCw, LocateFixed, MapPin } from 'lucide-react';
+import { Wind, RefreshCw, MapPin, ChevronDown } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
-export function Header() {
-  const { refreshAQI, isLoadingAQI, profile, selectCurrentLocation, isLocating } = useApp();
+interface HeaderProps {
+  onOpenLocationSheet?: () => void;
+}
+
+export function Header({ onOpenLocationSheet }: HeaderProps) {
+  const { refreshAQI, isLoadingAQI, profile } = useApp();
 
   return (
-    <header className="sticky top-0 z-40 bg-ink-950/85 backdrop-blur-md border-b border-ink-100/[0.08] h-14">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-full flex items-center justify-between gap-2">
-        {/* Brand */}
-        <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
-          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-ink-850 border border-ink-100/[0.08] flex items-center justify-center text-accent shadow-sm flex-shrink-0">
-            <Wind className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <span className="text-sm font-semibold text-ink-100 tracking-tight">VayuCare</span>
-              <span className="text-[9px] sm:text-[10px] font-mono text-ink-400 uppercase tracking-wider px-1.5 py-0.5 rounded bg-ink-850/80 border border-ink-100/[0.06]">
-                CPCB Feed
-              </span>
-            </div>
-            <p className="text-xs text-ink-500 hidden md:block">Atmospheric health intelligence</p>
-          </div>
+    <header className="sticky top-0 z-30 bg-ink-950/95 border-b border-ink-700 h-14">
+      <div className="max-w-2xl mx-auto px-4 h-full flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <Wind className="w-4 h-4 text-accent-ink" aria-hidden="true" />
+          <span className="text-body font-semibold text-ink-100 tracking-tight">VayuCare</span>
         </div>
 
-        {/* Actions & Status */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
-          {/* Top Navbar GPS Current Location Button */}
+        <div className="flex items-center gap-1.5 min-w-0">
           <button
             type="button"
-            onClick={selectCurrentLocation}
-            disabled={isLocating || isLoadingAQI}
-            title="Detect nearest CPCB station via device GPS"
-            aria-label="Detect nearest CPCB station via device GPS"
-            className="btn-secondary text-xs py-1.5 px-2 sm:px-2.5 flex items-center gap-1.5 text-accent hover:text-white flex-shrink-0 min-h-[36px] touch-manipulation"
+            onClick={onOpenLocationSheet}
+            aria-label={`Change location, current city ${profile.city}`}
+            className="min-h-[44px] px-3 rounded-lg bg-ink-850 hover:bg-ink-750 text-body text-ink-100 flex items-center gap-1.5 min-w-0 transition-colors"
           >
-            <LocateFixed className={`w-3.5 h-3.5 ${isLocating ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">
-              {isLocating ? 'Locating...' : 'Current location'}
-            </span>
-          </button>
-
-          {/* Top Navbar Active City Badge */}
-          <div className="flex items-center gap-1 sm:gap-1.5 text-xs text-ink-200 bg-ink-900 border border-ink-100/[0.08] px-2 sm:px-2.5 py-1.5 rounded-lg font-mono min-w-0 flex-shrink min-h-[36px]">
-            <MapPin className="w-3.5 h-3.5 text-accent flex-shrink-0" />
-            <span className="truncate max-w-[85px] xs:max-w-[120px] sm:max-w-[160px] font-medium">
+            <MapPin className="w-3.5 h-3.5 text-accent-ink flex-shrink-0" aria-hidden="true" />
+            <span className="truncate max-w-[130px] xs:max-w-[170px] text-caption font-medium">
               {profile.city}
             </span>
-          </div>
+            <ChevronDown className="w-3.5 h-3.5 text-ink-400 flex-shrink-0" aria-hidden="true" />
+          </button>
 
-          {/* Sync Button */}
           <button
+            type="button"
             onClick={refreshAQI}
             disabled={isLoadingAQI}
             aria-label="Refresh telemetry data"
-            className="btn-secondary flex items-center gap-1.5 text-xs py-1.5 px-2.5 sm:px-3 flex-shrink-0 min-h-[36px] touch-manipulation"
+            className="min-h-[44px] min-w-[44px] rounded-lg bg-ink-850 hover:bg-ink-750 text-ink-200 flex items-center justify-center transition-colors disabled:opacity-50"
           >
-            <RefreshCw
-              className={`w-3.5 h-3.5 text-ink-400 ${isLoadingAQI ? 'animate-spin text-accent' : ''}`}
-            />
-            <span className="hidden xs:inline">{isLoadingAQI ? 'Syncing...' : 'Sync'}</span>
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>

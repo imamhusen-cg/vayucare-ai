@@ -1,14 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act, cleanup, within } from '@testing-library/react';
 import App from '../App';
 import { AppProvider, useApp } from '../context/AppContext';
 import { ChatDrawer } from './ChatDrawer';
 import { ChatContextStrip } from './chat/ChatContextStrip';
 import { AdvisoryModal } from './AdvisoryModal';
 import { ProfileBar } from './ProfileBar';
-import { TabNav } from './tabs/TabNav';
-import { RoutineTab } from './tabs/RoutineTab';
-import { SustainableTab } from './tabs/SustainableTab';
 import { NearbyStationsView } from './NearbyStationsView';
 import { DiurnalAQIChart } from './DiurnalAQIChart';
 import * as aqiService from '../services/aqiService';
@@ -48,21 +45,21 @@ const fullGuidance: GuidanceResponse = {
     routinePlanner: {
       morning: {
         timeWindow: '6:00 AM – 9:00 AM',
-        recommendation: 'Avoid outdoor jogging. Wear N95 during transit.',
+        recommendation: 'Avoid outdoor jogging.',
         actions: ['Stretch indoors', 'Keep balcony shut'],
         maskRequired: true,
         outdoorSafe: false,
       },
       afternoon: {
         timeWindow: '12:00 PM – 4:00 PM',
-        recommendation: 'Thermal mixing improves dispersion. Batch quick errands.',
+        recommendation: 'Thermal mixing improves dispersion.',
         actions: ['Combine errands'],
         maskRequired: true,
         outdoorSafe: true,
       },
       evening: {
         timeWindow: '5:00 PM – 9:00 PM',
-        recommendation: 'Evening traffic peaks. Seal home early.',
+        recommendation: 'Evening traffic peaks.',
         actions: ['Run purifier'],
         maskRequired: true,
         outdoorSafe: false,
@@ -75,7 +72,7 @@ const fullGuidance: GuidanceResponse = {
       purifierAdvice: 'Run HEPA purifier on Auto continuously and Turbo while cooking.',
       zeroCostTips: ['Wet mop twice daily'],
       kitchenTips: ['Run kitchen exhaust'],
-      plantSuggestions: ['Snake Plant (Folliage)'],
+      plantSuggestions: ['Snake Plant (Foliage)'],
     },
     sustainableAlternatives: [
       {
@@ -85,14 +82,6 @@ const fullGuidance: GuidanceResponse = {
         envImpact: 'Reduces corridor tailpipe emissions.',
         difficulty: 'easy',
         urgency: 'today',
-      },
-      {
-        action: 'Weather-strip door frames',
-        category: 'indoor',
-        healthImpact: 'Reduces overnight smog infiltration.',
-        envImpact: 'Improves thermal insulation.',
-        difficulty: 'medium',
-        urgency: 'this-week',
       },
     ],
     vulnerableGroupAlerts: {
@@ -126,6 +115,7 @@ describe('End-to-End Component Workflows', () => {
     vi.mocked(geminiService.sendChatMessage).mockResolvedValue({
       reply: '**Direct Verdict**\nLimit evening play today.',
       followUps: ['Best ventilation hour in Delhi?'],
+      source: 'Google Gemini (gemini-3.5-flash)',
     });
     vi.mocked(geminiService.generateAdvisory).mockRejectedValue(new Error('offline'));
   });
@@ -164,6 +154,7 @@ describe('End-to-End Component Workflows', () => {
     await waitFor(() => {
       expect(screen.getByText(/Limit evening play today/i)).toBeTruthy();
       expect(screen.getByText('Best ventilation hour in Delhi?')).toBeTruthy();
+      expect(screen.getByText('Live AI')).toBeTruthy();
     });
 
     fireEvent.click(screen.getByTitle('Copy message'));
@@ -172,7 +163,6 @@ describe('End-to-End Component Workflows', () => {
     fireEvent.click(screen.getByTitle('Share on WhatsApp'));
     expect(window.open).toHaveBeenCalled();
 
-    // Verify failure fallback branch in ChatDrawer
     vi.mocked(geminiService.sendChatMessage).mockRejectedValueOnce(new Error('timeout'));
     fireEvent.click(screen.getByText('Best ventilation hour in Delhi?'));
     await waitFor(() => {
@@ -249,7 +239,7 @@ describe('End-to-End Component Workflows', () => {
     expect(window.open).toHaveBeenCalled();
   });
 
-  it('ProfileBar updates commute/risk toggles and StationSearch renders ARIA listbox results', async () => {
+  it('ProfileBar shows exactly 5 quick cities, switches for household toggles, Demo profiles, and ARIA station search', async () => {
     render(
       <AppProvider>
         <ProfileBar />
@@ -258,13 +248,19 @@ describe('End-to-End Component Workflows', () => {
 
     await waitFor(() => expect(aqiService.fetchAQI).toHaveBeenCalled());
 
-    const purifierBtn = screen.getByText('Air purifier').closest('button')!;
-    fireEvent.click(purifierBtn);
-    expect(purifierBtn.getAttribute('aria-pressed')).toBe('true');
+    const quickGroup = screen.getByRole('group', { name: 'Quick select cities' });
+    expect(within(quickGroup).getAllByRole('button')).toHaveLength(5);
 
-    const wfhBtn = screen.getByText('WFH').closest('button')!;
+    const purifierSwitch = screen.getByRole('switch', { name: 'Air purifier' });
+    fireEvent.click(purifierSwitch);
+    expect(purifierSwitch.getAttribute('aria-checked')).toBe('true');
+
+    const wfhBtn = screen.getByRole('button', { name: 'WFH' });
     fireEvent.click(wfhBtn);
     expect(wfhBtn.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Demo profiles' }));
+    expect(screen.getByText('Kolkata outdoor cyclist')).toBeTruthy();
 
     const searchInput = screen.getByRole('combobox');
     fireEvent.change(searchInput, { target: { value: 'Lodhi' } });
@@ -283,124 +279,82 @@ describe('End-to-End Component Workflows', () => {
     expect(aqiService.fetchStationByUid).toHaveBeenCalledWith(8182, expect.any(AbortSignal));
   });
 
-  it('TabNav supports keyboard arrow navigation while RoutineTab and SustainableTab render alerts', async () => {
-    function TabsHarness() {
-      const { activeTab } = useApp();
-      return (
-        <>
-          <TabNav />
-          {activeTab === 'routine' && <RoutineTab />}
-          {activeTab === 'sustainable' && <SustainableTab />}
-        </>
-      );
-    }
+  it('DiurnalAQIChart is collapsed by default, clamps left/right edge tooltips, and dismisses on tap-away', () => {
+    render(<DiurnalAQIChart currentAQI={210} />);
 
-    render(
-      <AppProvider>
-        <TabsHarness />
-      </AppProvider>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText(/Avoid outdoor jogging/i)).toBeTruthy();
-      expect(screen.getByText(/Targeted safeguards for sensitive individuals/i)).toBeTruthy();
-    });
-
-    const routineTab = screen.getByRole('tab', { name: /Daily routine/i });
-    fireEvent.keyDown(routineTab, { key: 'End' });
-
-    await waitFor(() => {
-      expect(screen.getByText('Use sealed Metro transit')).toBeTruthy();
-      expect(screen.getByText('Weather-strip door frames')).toBeTruthy();
-    });
-  });
-
-  it('NearbyStationsView and DiurnalAQIChart support pointer and keyboard interactions', () => {
-    const onSelect = vi.fn();
-    render(
-      <>
-        <NearbyStationsView
-          city="Delhi"
-          activeStationName="ITO Delhi"
-          activeAQI={210}
-          onSelectStation={onSelect}
-        />
-        <DiurnalAQIChart currentAQI={210} />
-      </>
-    );
-
-    const radarBtn = screen.getByLabelText(/Anand Vihar:/i);
-    fireEvent.click(radarBtn);
-    expect(radarBtn.getAttribute('aria-pressed')).toBe('true');
-
-    fireEvent.click(screen.getByText('Focus this pocket'));
-    expect(onSelect).toHaveBeenCalledWith('Anand Vihar', 244);
+    expect(screen.queryByRole('slider')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '24-hour pattern' }));
 
     const slider = screen.getByRole('slider');
-    vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue({
-      left: 0,
-      top: 0,
-      width: 600,
-      height: 190,
-      right: 600,
-      bottom: 190,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-    const beforeVal = Number(slider.getAttribute('aria-valuenow'));
-    fireEvent.keyDown(slider, { key: beforeVal < 23 ? 'ArrowRight' : 'ArrowLeft' });
-    const afterVal = Number(slider.getAttribute('aria-valuenow'));
-    expect(afterVal).not.toBe(beforeVal);
+    for (let i = 0; i < 24; i++) {
+      fireEvent.keyDown(slider, { key: 'ArrowLeft' });
+    }
+    const leftEdgeTooltip = screen.getByRole('status');
+    expect(leftEdgeTooltip.className).toContain('left-2');
 
-    fireEvent.mouseMove(slider, { clientX: 350 });
-    expect(Number(slider.getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(12);
-    fireEvent.mouseLeave(slider);
-    expect(Number(slider.getAttribute('aria-valuenow'))).toBe(beforeVal);
+    for (let i = 0; i < 24; i++) {
+      fireEvent.keyDown(slider, { key: 'ArrowRight' });
+    }
+    const rightEdgeTooltip = screen.getByRole('status');
+    expect(rightEdgeTooltip.className).toContain('right-2');
+
+    // Tap away outside the chart container dismisses the tooltip
+    fireEvent(document, new Event('pointerdown', { bubbles: true }));
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('App renders full layout landmarks, skip link, tabs, and floating Copilot toggle', async () => {
+  it('NearbyStationsView lists pockets calmly and supports optional station focus', () => {
+    const onSelect = vi.fn();
+    render(
+      <NearbyStationsView
+        city="Delhi"
+        activeStationName="ITO Delhi"
+        activeAQI={210}
+        onSelectStation={onSelect}
+      />
+    );
+
+    const pocketBtn = screen.getByText('Anand Vihar').closest('button')!;
+    fireEvent.click(pocketBtn);
+    expect(pocketBtn.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(screen.getByText('Focus Anand Vihar'));
+    expect(onSelect).toHaveBeenCalledWith('Anand Vihar', 244);
+  });
+
+  it('App renders calm Today layout, bottom nav (Today/Forecast/Profile + Copilot), Location sheet, and Privacy link', async () => {
     render(<App />);
 
     expect(screen.getByText('Skip to main content')).toBeTruthy();
     expect(
-      screen.getByRole('heading', { level: 1, name: /VayuCare AI — Urban Atmospheric/i })
+      screen.getByRole('heading', { level: 1, name: /VayuCare AI — Urban Air Quality Assistant/i })
     ).toBeTruthy();
 
     await waitFor(() => {
       expect(screen.getByText('Anand Vihar, Delhi')).toBeTruthy();
     });
 
-    // Switch through all tabs using ArrowRight / ArrowLeft
-    const routineTab = screen.getByRole('tab', { name: /Daily routine/i });
-    fireEvent.keyDown(routineTab, { key: 'ArrowRight' });
-    await waitFor(() => {
-      expect(screen.getByText('Ventilation strategy')).toBeTruthy();
-    });
+    // Footer houses AI-generated advice note & expandable Privacy link
+    expect(screen.getByText(/AI-generated advice/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Privacy' }));
+    expect(screen.getByText(/localStorage/i)).toBeTruthy();
 
-    const indoorTab = screen.getByRole('tab', { name: /Indoor air/i });
-    fireEvent.keyDown(indoorTab, { key: 'ArrowRight' });
-    await waitFor(() => {
-      expect(screen.getByText('Use sealed Metro transit')).toBeTruthy();
-    });
+    // Location pill opens bottom sheet
+    fireEvent.click(screen.getByLabelText(/Change location/i));
+    expect(screen.getByRole('dialog', { name: /Location & household profile/i })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
 
-    const copilotToggle = screen.getByLabelText('Open copilot');
-    fireEvent.click(copilotToggle);
+    // Bottom navigation switches to Forecast and Profile, and includes Copilot button
+    const nav = screen.getByRole('navigation', { name: 'Primary navigation' });
+    fireEvent.click(within(nav).getByRole('button', { name: 'Forecast' }));
+    expect(screen.getByRole('heading', { name: 'Nearby areas' })).toBeTruthy();
+
+    fireEvent.click(within(nav).getByRole('button', { name: 'Profile' }));
+    expect(screen.getByText('Use current location')).toBeTruthy();
+
+    fireEvent.click(within(nav).getByLabelText('Open copilot'));
     await waitFor(() => {
       expect(screen.getByRole('dialog', { name: 'VayuCare Copilot' })).toBeTruthy();
-    });
-  });
-
-  it('RoutineTab shows error card gracefully when guidance fails to load', async () => {
-    vi.mocked(geminiService.fetchGuidance).mockRejectedValueOnce(new Error('Guidance timeout'));
-    render(
-      <AppProvider>
-        <RoutineTab />
-      </AppProvider>
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('Failed to load AI guidance.')).toBeTruthy();
     });
   });
 });
