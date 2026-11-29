@@ -9,6 +9,7 @@ import { CalculationExpander } from './components/dashboard/CalculationExpander'
 import { AQIGuideExpander } from './components/dashboard/AQIGuideExpander';
 import { DiurnalAQIChart } from './components/DiurnalAQIChart';
 import { DailyGuidanceSection } from './components/tabs/DailyGuidanceSection';
+import { CommunityPledges } from './components/CommunityPledges';
 import { ProfileBar } from './components/ProfileBar';
 import { BottomNav, type NavTab } from './components/navigation/BottomNav';
 
@@ -58,6 +59,7 @@ function AppContent() {
               <DiurnalAQIChart currentAQI={aqiData.aqi} defaultOpen={false} collapsible={true} />
             )}
             <CalculationExpander aqiData={aqiData} profile={profile} />
+            <CommunityPledges />
             <AQIGuideExpander />
           </>
         )}

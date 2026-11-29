@@ -26,6 +26,8 @@ import {
   persistTheme,
   type ThemeMode,
 } from '../utils/storage';
+import { firebaseAuthService, firestoreSyncService } from '../services/firebase';
+import type { User } from 'firebase/auth';
 
 interface AppState {
   profile: UserProfile;
@@ -41,6 +43,8 @@ interface AppState {
   activeTab: 'routine' | 'indoor' | 'sustainable';
   chatOpen: boolean;
   theme: ThemeMode;
+  user: User | null;
+  isCloudSynced: boolean;
 }
 
 interface AppContextType extends AppState {
@@ -55,6 +59,14 @@ interface AppContextType extends AppState {
   setChatOpen: (open: boolean) => void;
   setTheme: (theme: ThemeMode) => void;
   toggleTheme: () => void;
+  signInAnonymous: () => Promise<void>;
+  signInEmail: (email: string, pass: string) => Promise<{ user: User | null; error?: string }>;
+  signUpEmail: (
+    email: string,
+    pass: string,
+    name?: string
+  ) => Promise<{ user: User | null; error?: string }>;
+  signOut: () => Promise<void>;
 }
 
 function isAbortError(err: unknown): boolean {
@@ -83,9 +95,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeTab, setActiveTab] = useState<'routine' | 'indoor' | 'sustainable'>('routine');
   const [chatOpen, setChatOpen] = useState(false);
   const [theme, setThemeState] = useState<ThemeMode>(loadSavedTheme);
+  const [user, setUser] = useState<User | null>(null);
+  const [isCloudSynced, setIsCloudSynced] = useState<boolean>(false);
 
   const profileRef = useRef(profile);
   const aqiDataRef = useRef(aqiData);
+
+  // Synchronize Firebase Auth state and Cloud Firestore profile
+  useEffect(() => {
+    const unsubscribe = firebaseAuthService.onAuthStateChange(async (firebaseUser) => {
+      setUser(firebaseUser);
+      if (firebaseUser) {
+        setIsCloudSynced(true);
+        const cloudProfile = await firestoreSyncService.getUserProfile(firebaseUser.uid);
+        if (cloudProfile && cloudProfile.city) {
+          setProfileState(cloudProfile);
+          persistProfile(cloudProfile);
+        } else {
+          await firestoreSyncService.saveUserProfile(firebaseUser.uid, profileRef.current);
+        }
+      } else {
+        setIsCloudSynced(false);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -322,9 +356,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, [loadGuidance, syncCityFromStation]);
 
-  const setProfile = useCallback((newProfile: UserProfile) => {
-    setProfileState(newProfile);
-    persistProfile(newProfile);
+  const setProfile = useCallback(
+    (newProfile: UserProfile) => {
+      setProfileState(newProfile);
+      persistProfile(newProfile);
+      if (user?.uid) {
+        firestoreSyncService.saveUserProfile(user.uid, newProfile).catch(() => {});
+      }
+    },
+    [user]
+  );
+
+  const signInAnonymous = useCallback(async () => {
+    const res = await firebaseAuthService.loginAnonymous();
+    if (res.user) {
+      setUser(res.user);
+      setIsCloudSynced(true);
+    }
+  }, []);
+
+  const signInEmail = useCallback(async (email: string, pass: string) => {
+    return firebaseAuthService.login(email, pass);
+  }, []);
+
+  const signUpEmail = useCallback(async (email: string, pass: string, name?: string) => {
+    return firebaseAuthService.signup(email, pass, name);
+  }, []);
+
+  const signOut = useCallback(async () => {
+    await firebaseAuthService.logout();
+    setUser(null);
+    setIsCloudSynced(false);
   }, []);
 
   const loadPreset = useCallback(
@@ -400,6 +462,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       activeTab,
       chatOpen,
       theme,
+      user,
+      isCloudSynced,
       setProfile,
       loadPreset,
       refreshAQI,
@@ -411,6 +475,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setChatOpen,
       setTheme,
       toggleTheme,
+      signInAnonymous,
+      signInEmail,
+      signUpEmail,
+      signOut,
     }),
     [
       profile,
@@ -426,6 +494,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       activeTab,
       chatOpen,
       theme,
+      user,
+      isCloudSynced,
       setProfile,
       loadPreset,
       refreshAQI,
@@ -435,6 +505,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearChat,
       setTheme,
       toggleTheme,
+      signInAnonymous,
+      signInEmail,
+      signUpEmail,
+      signOut,
     ]
   );
 

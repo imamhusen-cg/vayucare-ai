@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { LocateFixed, ChevronDown } from 'lucide-react';
+import { LocateFixed, ChevronDown, Cloud, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { isMetroCity } from '../utils/aqi';
 import { normalizeCommuteMode } from '../utils/exposure';
@@ -35,6 +35,10 @@ export function ProfileBar({ onClose }: ProfileBarProps) {
     isLoadingAQI,
     theme,
     setTheme,
+    user,
+    isCloudSynced,
+    signInAnonymous,
+    signOut,
   } = useApp();
   const [demoOpen, setDemoOpen] = useState(false);
 
@@ -188,6 +192,56 @@ export function ProfileBar({ onClose }: ProfileBarProps) {
             );
           })}
         </div>
+      </div>
+
+      {/* Cloud Sync & Firebase Authentication */}
+      <div className="border-t border-ink-700 pt-4 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-caption font-medium text-ink-300 flex items-center gap-1.5">
+            <Cloud className="w-3.5 h-3.5 text-accent-ink" aria-hidden="true" />
+            <span>Cloud backup &amp; sync</span>
+          </span>
+          {isCloudSynced && (
+            <span className="text-caption text-accent-ink font-medium flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Synced</span>
+            </span>
+          )}
+        </div>
+
+        {user ? (
+          <div className="surface-card p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-caption font-medium text-ink-100 truncate">
+                  {user.displayName || user.email || 'Guest User (Cloud Active)'}
+                </p>
+                <p className="text-[11px] text-ink-400">Firebase Firestore · vayucare-ai</p>
+              </div>
+              <button
+                type="button"
+                onClick={signOut}
+                className="text-caption text-ink-400 hover:text-ink-200 min-h-[44px] px-2 flex-shrink-0"
+              >
+                Sign out
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={signInAnonymous}
+              className="pressable w-full btn-secondary text-caption gap-2 justify-center"
+            >
+              <Cloud className="w-4 h-4 text-accent-ink" aria-hidden="true" />
+              <span>1-Click Cloud Sync (Guest)</span>
+            </button>
+            <p className="text-[11px] text-ink-400 text-center">
+              Back up household preferences and sync across devices via Cloud Firestore.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Optional Demo Profiles (removed from top header) */}
