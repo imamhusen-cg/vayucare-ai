@@ -17,9 +17,9 @@
     "frontendRunner": "vitest",
     "testEnvironment": "jsdom",
     "backendRunner": "node --test",
-    "totalFrontendTests": 87,
+    "totalFrontendTests": 90,
     "totalBackendTests": 18,
-    "totalTests": 105,
+    "totalTests": 108,
     "passRatePercent": 100,
     "status": "passed"
   },

@@ -12,9 +12,9 @@ VayuCare AI maintains dual testing pipelines across both frontend and backend:
 
 | Test Suite | Runner | Environment | Test Count | Pass Rate | Focus Area |
 |---|---|---|---|---|---|
-| **Frontend Unit & Component Suites** | Vitest | jsdom | 87 tests | 100% | Particulate math, exposure modeling, storage caching, Firebase auth & sync, UI workflows, accessibility landmarks |
+| **Frontend Unit & Component Suites** | Vitest | jsdom | 90 tests | 100% | Particulate math, exposure modeling, storage caching, Firebase auth & sync, UI workflows, accessibility landmarks |
 | **Backend API & Security Suites** | node --test | node v22+ | 18 tests | 100% | CPCB rate limiting, CORS, input sanitization, token redaction, Gemini prompt grounding, failover caching |
-| **Total Automated Tests** | — | — | **105 tests** | **100%** | **Full End-to-End System Verification** |
+| **Total Automated Tests** | — | — | **108 tests** | **100%** | **Full End-to-End System Verification** |
 
 ---
 
