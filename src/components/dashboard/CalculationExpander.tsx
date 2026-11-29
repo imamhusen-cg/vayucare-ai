@@ -72,6 +72,20 @@ export function CalculationExpander({ aqiData, profile }: CalculationExpanderPro
                 Sensitivity weights: {exposure.vulnerabilityLabel}.
               </p>
             )}
+            <div className="pt-2 border-t border-ink-700 space-y-1.5">
+              <span className="text-caption font-medium text-ink-200 block">
+                Room CADR &amp; DIY Corsi-Rosenthal Blueprint
+              </span>
+              <p className="text-caption text-ink-400">
+                Formula: Required CADR = Room Volume (V) × 4 Air Changes/Hour (ACH). A typical 14 m²
+                bedroom (39 m³) requires ~156 m³/h CADR to clear 80% of fine particles in ~24
+                minutes.
+              </p>
+              <p className="text-caption text-ink-400">
+                Low-cost alternative: A ₹2,500 (~$30) DIY Corsi-Rosenthal box (box fan + 4 MERV 13
+                filters) delivers ~350 m³/h CADR, matching ₹25,000 commercial purifiers.
+              </p>
+            </div>
             <p className="text-caption text-ink-400">
               Uses ~15 m³/day baseline inhalation, conservative ~45% N95 fit efficiency, and 22
               µg/m³ continuous cigarette equivalence for relative prioritization.

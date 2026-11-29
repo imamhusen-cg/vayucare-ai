@@ -244,3 +244,31 @@ export function calculateExposureMetrics(
     hasMetro,
   };
 }
+
+/**
+ * Calculates Room Volume in m³
+ */
+export function calculateRoomVolume(areaSqM: number, ceilingHeightM = 2.8): number {
+  return Math.round(areaSqM * ceilingHeightM * 10) / 10;
+}
+
+/**
+ * Calculates required CADR (Clean Air Delivery Rate in m³/h) for target Air Changes per Hour (ACH, standard = 4-5)
+ */
+export function calculateRequiredCADR(volumeM3: number, targetACH = 4): number {
+  return Math.round(volumeM3 * targetACH);
+}
+
+/**
+ * Estimates duration in minutes to achieve target clearance efficiency (e.g. 80% = 0.8)
+ * using single-compartment first-order differential decay: t = -ln(1 - η) * (V / CADR) * 60
+ */
+export function estimatePurificationTime(
+  volumeM3: number,
+  cadrM3H: number,
+  targetEfficiency = 0.8
+): number {
+  if (cadrM3H <= 0 || volumeM3 <= 0) return 999;
+  const timeHours = -Math.log(1 - targetEfficiency) * (volumeM3 / cadrM3H);
+  return Math.round(timeHours * 60);
+}

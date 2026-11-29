@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeCommuteMode, getAmbientPM25, calculateExposureMetrics } from './exposure';
+import {
+  normalizeCommuteMode,
+  getAmbientPM25,
+  calculateExposureMetrics,
+  calculateRoomVolume,
+  calculateRequiredCADR,
+  estimatePurificationTime,
+} from './exposure';
 import type { UserProfile, AQIData } from '../types';
 
 describe('Exposure & Inhalation Engine', () => {
@@ -133,6 +140,28 @@ describe('Exposure & Inhalation Engine', () => {
       const exposure = calculateExposureMetrics(kotaProfile, { ...sampleAQI, city: 'Kota' });
       expect(exposure.hasMetro).toBe(false);
       expect(exposure.commuteEfficiencyText).toContain('Enclosed AC City Bus');
+    });
+  });
+
+  describe('Indoor Room CADR & Purification Decay Formulas', () => {
+    it('computes room volume from area and ceiling height', () => {
+      const volume = calculateRoomVolume(14, 2.8);
+      expect(volume).toBe(39.2);
+    });
+
+    it('calculates required CADR for 4 ACH target standard', () => {
+      const requiredCADR = calculateRequiredCADR(39.2, 4);
+      expect(requiredCADR).toBe(157);
+    });
+
+    it('estimates 80% particulate clearance duration correctly', () => {
+      // 39.2 m³ room with 157 m³/h CADR takes ~24 minutes for 80% reduction
+      const timeMins = estimatePurificationTime(39.2, 157, 0.8);
+      expect(timeMins).toBeGreaterThan(20);
+      expect(timeMins).toBeLessThan(30);
+
+      // 0 CADR returns 999
+      expect(estimatePurificationTime(39.2, 0)).toBe(999);
     });
   });
 });
